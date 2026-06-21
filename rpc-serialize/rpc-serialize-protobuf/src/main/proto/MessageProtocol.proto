@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package org.ginger.serialize.impl.proto;
+
+option java_multiple_files = true;
+option java_package = "org.ginger.serialize.impl.proto";
+option java_outer_classname = "MessageProtocol";
+
+message RpcRequestProto {
+  string requestId = 1;
+  string interfaceName = 2;
+  string methodName = 3;
+  bytes parameters = 4;
+  repeated string paramTypes = 5;
+}
+
+message RpcResponseProto {
+  string requestId = 1;
+  int32 statusCode = 2;
+  string message = 3;
+  bytes data = 4;
+}
