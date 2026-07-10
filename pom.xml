@@ -12,6 +12,11 @@
   <modules>
     <module>rpc-core</module>
     <module>rpc-serialize</module>
+    <module>im-common</module>
+    <module>im-api</module>
+    <module>im-db</module>
+    <module>im-server</module>
+    <module>im-client</module>
   </modules>
 
   <properties>

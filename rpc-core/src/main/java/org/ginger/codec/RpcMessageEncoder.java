@@ -82,6 +82,12 @@ public class RpcMessageEncoder extends MessageToByteEncoder<RpcMessage> {
             out.writeInt(fullLength);
             out.writerIndex(currentWriteIndex);
 
+            // 提取最终生成的完整二进制字节并对照打印
+            int length = currentWriteIndex - writeIndex;
+            byte[] packetBytes = new byte[length];
+            out.getBytes(writeIndex, packetBytes);
+            ProtocolPacketDumper.dump(packetBytes, rpcMessage, "SEND (发送)");
+
         } catch (Exception e) {
             log.error("Encode RpcMessage error!", e);
             throw e;

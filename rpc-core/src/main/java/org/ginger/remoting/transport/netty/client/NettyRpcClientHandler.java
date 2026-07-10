@@ -30,6 +30,20 @@ public class NettyRpcClientHandler extends SimpleChannelInboundHandler<RpcMessag
 
         if (messageType == RpcMessageType.RESPONSE) {
             RpcResponse rpcResponse = (RpcResponse) msg.getBody();
+            log.info("\n" +
+                    "┌──────────────────────────────────────────────────────────┐\n" +
+                    "│  [RPC RESPONSE RECEIVED]                                 │\n" +
+                    "├──────────────────────────────────────────────────────────┤\n" +
+                    "│ Request ID   : {}\n" +
+                    "│ Status Code  : {}\n" +
+                    "│ Message      : {}\n" +
+                    "│ Data/Result  : {}\n" +
+                    "└──────────────────────────────────────────────────────────┘",
+                    rpcResponse.getRequestId(),
+                    rpcResponse.getStatusCode(),
+                    rpcResponse.getMessage(),
+                    rpcResponse.getData()
+            );
             // 收到业务响应，唤醒对应的异步请求线程
             unprocessedRequests.complete(rpcResponse);
         }

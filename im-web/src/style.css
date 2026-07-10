@@ -1,0 +1,227 @@
+:root {
+  /* Global Layout Background */
+  --bg-app-wrapper: linear-gradient(135deg, #090e1a 0%, #111827 100%);
+  --bg-app: rgba(17, 24, 39, 0.85);
+  
+  /* Left Navigation Menu (Glassy Dark) */
+  --bg-nav: rgba(10, 15, 30, 0.9);
+  --text-nav-active: #818cf8; /* Indigo Accent */
+  --text-nav-inactive: #6b7280;
+  --bg-nav-item-active: rgba(99, 102, 241, 0.2);
+  
+  /* Middle Chat List Column (Slate Glassy) */
+  --bg-sidebar: rgba(17, 24, 39, 0.55);
+  --border-sidebar: rgba(255, 255, 255, 0.05);
+  --text-sidebar-primary: #f9fafb;
+  --text-sidebar-secondary: #9ca3af;
+  --bg-sidebar-item-hover: rgba(55, 65, 81, 0.35);
+  --bg-sidebar-item-active: rgba(99, 102, 241, 0.18);
+  --border-sidebar-item-active: rgba(99, 102, 241, 0.15);
+  --bg-sidebar-input: rgba(31, 41, 55, 0.6);
+  --border-sidebar-input: rgba(255, 255, 255, 0.08);
+  
+  /* Right Chat Panel (Futuristic Dark) */
+  --bg-chat: rgba(17, 24, 39, 0.4);
+  --border-chat: rgba(255, 255, 255, 0.05);
+  --text-chat-primary: #f9fafb;
+  --text-chat-secondary: #9ca3af;
+  --bg-chat-header: rgba(10, 15, 30, 0.5);
+  --bg-chat-footer: rgba(10, 15, 30, 0.45);
+  --bg-chat-history: rgba(17, 24, 39, 0.25);
+  
+  /* Sent / Received Message Bubbles */
+  --bg-bubble-self: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); /* Glowing Indigo Gradient */
+  --text-bubble-self: #ffffff;
+  --bg-bubble-other: rgba(31, 41, 55, 0.85); /* Sleek Dark Translucent */
+  --text-bubble-other: #f3f4f6;
+  --border-bubble-other: rgba(255, 255, 255, 0.04);
+  
+  /* Buttons Disabled State */
+  --bg-btn-disabled: rgba(255, 255, 255, 0.04);
+  --border-btn-disabled: rgba(255, 255, 255, 0.04);
+  --text-btn-disabled: rgba(255, 255, 255, 0.2);
+  
+  /* Interactive elements & Buttons */
+  --primary-accent: #6366f1;
+  --primary-accent-hover: #4f46e5;
+  --primary-accent-light: rgba(99, 102, 241, 0.2);
+}
+
+/* ========================================================
+   LIGHT THEME VARIABLES (Slate/Indigo Light Glassmorphism)
+   ======================================================== */
+body.light-theme {
+  /* Light Layout Background */
+  --bg-app-wrapper: linear-gradient(135deg, #eef2f6 0%, #e2e8f0 100%);
+  --bg-app: rgba(255, 255, 255, 0.85); /* Clean glassy light white container */
+  
+  /* Left Navigation Menu (Glassy Light) */
+  --bg-nav: rgba(241, 245, 249, 0.95);
+  --text-nav-active: #ffffff; /* Active tabs have white text on indigo background */
+  --text-nav-inactive: #64748b;
+  --bg-nav-item-active: #6366f1; /* Indigo active background for sidebar icon */
+  
+  /* Middle Chat List Column (Light Gray Glassy) */
+  --bg-sidebar: #f1f5f9; /* Soft grey-blue background for middle list column */
+  --border-sidebar: #e2e8f0;
+  --text-sidebar-primary: #0f172a;
+  --text-sidebar-secondary: #475569;
+  --bg-sidebar-item-hover: rgba(0, 0, 0, 0.03);
+  --bg-sidebar-item-active: #ffffff; /* Clean white card for active chat */
+  --border-sidebar-item-active: #e2e8f0;
+  --bg-sidebar-input: #ffffff;
+  --border-sidebar-input: #cbd5e1;
+  
+  /* Right Chat Panel (Futuristic Light) */
+  --bg-chat: #ffffff; /* Pure white chat details panel */
+  --border-chat: #e2e8f0;
+  --text-chat-primary: #0f172a;
+  --text-chat-secondary: #475569;
+  --bg-chat-header: #ffffff;
+  --bg-chat-footer: #ffffff; /* Pure white input footer */
+  --bg-chat-history: #f8fafc; /* Beautiful clean slate-white message history */
+  
+  /* Sent / Received Message Bubbles */
+  --bg-bubble-self: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  --text-bubble-self: #ffffff;
+  --bg-bubble-other: #ffffff; /* Clean white bubble */
+  --text-bubble-other: #0f172a;
+  --border-bubble-other: #e2e8f0;
+  
+  /* Buttons Disabled State */
+  --bg-btn-disabled: #f1f5f9;
+  --border-btn-disabled: #e2e8f0;
+  --text-btn-disabled: #cbd5e1;
+  
+  /* Interactive elements & Buttons */
+  --primary-accent: #6366f1;
+  --primary-accent-hover: #4f46e5;
+  --primary-accent-light: rgba(99, 102, 241, 0.1);
+}
+
+/* Global Reset Styles */
+html, body {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg-app-wrapper);
+  color: #f3f4f6;
+  overflow: hidden;
+  min-height: 100vh;
+}
+
+body.light-theme {
+  color: #0f172a;
+}
+
+/* Custom Scrollbars for Slate-Dark Theme */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.2);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.4);
+}
+
+body.light-theme ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+body.light-theme ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+/* ========================================================
+   TOAST NOTIFICATIONS STYLING
+   ======================================================== */
+.toast-container {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.toast-item {
+  pointer-events: auto;
+  min-width: 250px;
+  max-width: 350px;
+  background: rgba(30, 41, 59, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #ffffff;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+  animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+body.light-theme .toast-item {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+  color: #1e293b;
+}
+
+.toast-icon {
+  font-size: 16px;
+}
+
+.toast-message {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.toast-item.success {
+  border-left: 4px solid #10b981;
+}
+
+.toast-item.error {
+  border-left: 4px solid #ef4444;
+}
+
+.toast-item.info {
+  border-left: 4px solid #3b82f6;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(120%) translateY(-10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0) translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Theme specific button icons colors */
+.sun-icon-style {
+  color: #eab308; /* Golden Yellow */
+  filter: drop-shadow(0 0 4px rgba(234, 179, 8, 0.4));
+}
+
+.moon-icon-style {
+  color: #a5b4fc; /* Silver Blue */
+  filter: drop-shadow(0 0 4px rgba(165, 180, 252, 0.4));
+}

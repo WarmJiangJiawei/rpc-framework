@@ -11,9 +11,16 @@ import io.netty.handler.timeout.IdleStateHandler;
 import org.ginger.codec.RpcMessageDecoder;
 import org.ginger.codec.RpcMessageEncoder;
 import org.ginger.handler.NettyServerHeartbeatHandler;
+import org.ginger.factory.SingletonFactory;
+import org.ginger.provider.ServiceProvider;
+import org.ginger.provider.impl.ServiceProviderImpl;
+import org.ginger.registry.ServiceRegistry;
+import org.ginger.registry.zk.ZkServiceRegistryImpl;
+import org.ginger.registry.zk.util.CuratorUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.InetSocketAddress;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -27,10 +34,39 @@ public class NettyRpcServer {
     private final EventLoopGroup bossGroup;
     private final EventLoopGroup workerGroup;
     private Channel channel;
+    
+    private final String host;
+    private final ServiceProvider serviceProvider;
+    private final ServiceRegistry serviceRegistry;
 
     public NettyRpcServer() {
+        this("127.0.0.1");
+    }
+
+    public NettyRpcServer(String host) {
+        this.host = host;
         this.bossGroup = new NioEventLoopGroup(1);
         this.workerGroup = new NioEventLoopGroup();
+        this.serviceProvider = SingletonFactory.getSingleton(ServiceProviderImpl.class);
+        this.serviceRegistry = SingletonFactory.getSingleton(ZkServiceRegistryImpl.class);
+    }
+
+    /**
+     * 注册服务（包含本地内存容器注册和远程注册中心注册）
+     *
+     * @param service          具体服务的实例对象
+     * @param serviceInterface 该服务实现的接口类 Class 对象
+     * @param port             服务端监听端口
+     */
+    public void registerService(Object service, Class<?> serviceInterface, int port) {
+        // 1. 发布到本地服务注册管理器中
+        serviceProvider.publishService(service, serviceInterface);
+        // 2. 注册到远程 ZooKeeper 注册中心
+        serviceRegistry.registerService(serviceInterface.getName(), new InetSocketAddress(host, port));
+        // 3. 注册 JVM 关闭钩子，以便在系统退出时优雅销毁临时节点
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            CuratorUtils.clearRegistry(CuratorUtils.getZkClient(), new InetSocketAddress(host, port));
+        }));
     }
 
     /**

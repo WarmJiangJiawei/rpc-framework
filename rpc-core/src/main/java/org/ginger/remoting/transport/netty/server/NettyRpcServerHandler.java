@@ -56,6 +56,22 @@ public class NettyRpcServerHandler extends SimpleChannelInboundHandler<RpcMessag
         if (messageType == RpcMessageType.REQUEST) {
             log.debug("Server received request: {}", msg);
             RpcRequest rpcRequest = (RpcRequest) msg.getBody();
+            log.info("\n" +
+                    "┌──────────────────────────────────────────────────────────┐\n" +
+                    "│  [RPC REQUEST RECEIVED]                                  │\n" +
+                    "├──────────────────────────────────────────────────────────┤\n" +
+                    "│ Request ID   : {}\n" +
+                    "│ Interface    : {}\n" +
+                    "│ Method       : {}\n" +
+                    "│ Parameters   : {}\n" +
+                    "│ ParameterType: {}\n" +
+                    "└──────────────────────────────────────────────────────────┘",
+                    rpcRequest.getRequestId(),
+                    rpcRequest.getInterfaceName(),
+                    rpcRequest.getMethodName(),
+                    java.util.Arrays.toString(rpcRequest.getParameters()),
+                    java.util.Arrays.toString(rpcRequest.getParamTypes())
+            );
 
             // 提交给业务线程池异步反射调用，不阻塞 Netty 的 I/O 线程
             BUSINESS_THREAD_POOL.execute(() -> {
@@ -89,7 +105,7 @@ public class NettyRpcServerHandler extends SimpleChannelInboundHandler<RpcMessag
                     rpcResponse.setData(result);
                 }
 
-                // 组装返回的 RpcMessage 帧，保持与请求一致的序列化 Codec 算法
+                // 组装返回 of RpcMessage 帧，保持与请求一致的序列化 Codec 算法
                 RpcMessage.RpcHeader responseHeader = RpcMessage.RpcHeader.builder()
                         .magicNumber(RpcConstants.MAGIC_NUMBER)
                         .version(RpcConstants.VERSION)
@@ -102,6 +118,21 @@ public class NettyRpcServerHandler extends SimpleChannelInboundHandler<RpcMessag
                         .header(responseHeader)
                         .body(rpcResponse)
                         .build();
+
+                log.info("\n" +
+                        "┌──────────────────────────────────────────────────────────┐\n" +
+                        "│  [RPC RESPONSE SENT]                                     │\n" +
+                        "├──────────────────────────────────────────────────────────┤\n" +
+                        "│ Request ID   : {}\n" +
+                        "│ Status Code  : {}\n" +
+                        "│ Message      : {}\n" +
+                        "│ Data/Result  : {}\n" +
+                        "└──────────────────────────────────────────────────────────┘",
+                        rpcResponse.getRequestId(),
+                        rpcResponse.getStatusCode(),
+                        rpcResponse.getMessage(),
+                        rpcResponse.getData()
+                );
 
                 // 写回客户端，若写入失败则关闭连接
                 ctx.writeAndFlush(responseMessage).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);

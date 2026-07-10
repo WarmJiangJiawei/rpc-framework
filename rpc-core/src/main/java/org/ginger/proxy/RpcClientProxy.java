@@ -6,6 +6,7 @@ import org.ginger.message.RpcMessageType;
 import org.ginger.message.RpcRequest;
 import org.ginger.message.RpcResponse;
 import org.ginger.remoting.transport.netty.client.NettyRpcClient;
+import org.ginger.registry.ServiceDiscovery;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,17 +27,30 @@ public class RpcClientProxy implements InvocationHandler {
     private static final Logger log = LoggerFactory.getLogger(RpcClientProxy.class);
 
     private final NettyRpcClient nettyRpcClient;
+    private final ServiceDiscovery serviceDiscovery;
     private final InetSocketAddress inetSocketAddress;
     private final byte codec;
 
     public RpcClientProxy(NettyRpcClient nettyRpcClient, InetSocketAddress inetSocketAddress, byte codec) {
         this.nettyRpcClient = nettyRpcClient;
         this.inetSocketAddress = inetSocketAddress;
+        this.serviceDiscovery = null;
         this.codec = codec;
     }
 
     public RpcClientProxy(NettyRpcClient nettyRpcClient, InetSocketAddress inetSocketAddress) {
         this(nettyRpcClient, inetSocketAddress, (byte) 2); // 默认使用 Kryo 序列化
+    }
+
+    public RpcClientProxy(NettyRpcClient nettyRpcClient, ServiceDiscovery serviceDiscovery, byte codec) {
+        this.nettyRpcClient = nettyRpcClient;
+        this.serviceDiscovery = serviceDiscovery;
+        this.inetSocketAddress = null;
+        this.codec = codec;
+    }
+
+    public RpcClientProxy(NettyRpcClient nettyRpcClient, ServiceDiscovery serviceDiscovery) {
+        this(nettyRpcClient, serviceDiscovery, (byte) 2); // 默认使用 Kryo 序列化
     }
 
     /**
@@ -86,8 +100,12 @@ public class RpcClientProxy implements InvocationHandler {
                 .body(rpcRequest)
                 .build();
 
-        // 4. 发送请求，阻塞等待网络响应 (设置 10 秒超时检测，防止挂死)
-        CompletableFuture<RpcResponse> future = nettyRpcClient.sendRequest(rpcMessage, inetSocketAddress);
+        // 4. 发送请求，获取目标地址，并阻塞等待网络响应 (设置 10 秒超时检测，防止挂死)
+        InetSocketAddress targetAddress = this.inetSocketAddress;
+        if (targetAddress == null) {
+            targetAddress = serviceDiscovery.lookupService(rpcRequest);
+        }
+        CompletableFuture<RpcResponse> future = nettyRpcClient.sendRequest(rpcMessage, targetAddress);
         RpcResponse rpcResponse = future.get(10, TimeUnit.SECONDS);
 
         // 5. 校验并处理响应结果

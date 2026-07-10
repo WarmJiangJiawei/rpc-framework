@@ -51,6 +51,10 @@ public class RpcMessageDecoder extends LengthFieldBasedFrameDecoder {
     }
 
     private RpcMessage decodeFrame(ByteBuf in) {
+        // 提前拷贝出当前完整的二进制字节流，用于后续对照打印
+        byte[] packetBytes = new byte[in.readableBytes()];
+        in.getBytes(in.readerIndex(), packetBytes);
+
         // 1. 读取魔数并校验
         byte[] magic = new byte[RpcConstants.MAGIC_NUMBER.length];
         in.readBytes(magic);
@@ -128,6 +132,7 @@ public class RpcMessageDecoder extends LengthFieldBasedFrameDecoder {
             rpcMessage.setBody(body);
         }
 
+        ProtocolPacketDumper.dump(packetBytes, rpcMessage, "RECEIVE (接收)");
         return rpcMessage;
     }
 }

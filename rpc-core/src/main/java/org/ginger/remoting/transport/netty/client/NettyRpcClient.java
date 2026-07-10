@@ -79,6 +79,23 @@ public class NettyRpcClient {
                 channel.writeAndFlush(rpcMessage).addListener((ChannelFutureListener) future -> {
                     if (future.isSuccess()) {
                         log.debug("Client successfully sent message: {}", rpcMessage);
+                        if (rpcMessage.getBody() instanceof org.ginger.message.RpcRequest) {
+                            org.ginger.message.RpcRequest req = (org.ginger.message.RpcRequest) rpcMessage.getBody();
+                            log.info("\n" +
+                                    "┌──────────────────────────────────────────────────────────┐\n" +
+                                    "│  [RPC REQUEST SENT]                                      │\n" +
+                                    "├──────────────────────────────────────────────────────────┤\n" +
+                                    "│ Request ID   : {}\n" +
+                                    "│ Interface    : {}\n" +
+                                    "│ Method       : {}\n" +
+                                    "│ Parameters   : {}\n" +
+                                    "└──────────────────────────────────────────────────────────┘",
+                                    req.getRequestId(),
+                                    req.getInterfaceName(),
+                                    req.getMethodName(),
+                                    java.util.Arrays.toString(req.getParameters())
+                            );
+                        }
                     } else {
                         future.channel().close();
                         resultFuture.completeExceptionally(future.cause());
