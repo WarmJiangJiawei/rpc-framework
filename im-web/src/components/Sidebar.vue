@@ -3,7 +3,7 @@
     <!-- 1. Left Narrow Navigation Bar (WeChat Sidebar) -->
     <div class="nav-bar">
       <!-- User Avatar at the top -->
-      <div class="nav-avatar-wrapper">
+      <div class="nav-avatar-wrapper" @click="openProfileModal" style="cursor: pointer;" title="修改个人资料">
         <div class="nav-avatar">{{ myAvatar }}</div>
         <span class="nav-status-dot" :class="{ online: true }"></span>
       </div>
@@ -63,12 +63,23 @@
       <!-- Search Box / Header actions -->
       <div class="header-search-box">
         <div class="search-input-wrapper">
-          <input 
-            type="text" 
-            v-model="friendIdInput" 
-            :placeholder="activeTab === 'friends' ? t('placeholder_add_friend') : t('tab_groups')" 
-            @keyup.enter="handleAddFriend"
-          >
+          <div class="search-field-container">
+            <input 
+              type="text" 
+              v-model="friendIdInput" 
+              :placeholder="activeTab === 'friends' ? t('placeholder_add_friend') : t('tab_groups')" 
+              @keyup.enter="handleAddFriend"
+            >
+            <!-- Clear Input Button (Cross) -->
+            <button 
+              v-if="friendIdInput" 
+              class="search-clear-btn" 
+              @click="friendIdInput = ''" 
+              title="Clear"
+            >
+              &times;
+            </button>
+          </div>
           <button v-if="activeTab === 'friends'" class="search-add-btn" @click="handleAddFriend" title="Add Friend">+</button>
           <button v-else class="search-add-btn" @click="$emit('showCreateGroup')" title="Create Group">+</button>
         </div>
@@ -76,6 +87,26 @@
 
       <!-- Friends List scroll list -->
       <div v-if="activeTab === 'friends'" class="list-items-container">
+        <!-- 新的朋友入口 -->
+        <div 
+          class="list-item new-friends-item"
+          :class="{ active: currentChat && currentChat.type === 'new_friends' }"
+          @click="selectChat('new_friends', 'new_friends')"
+        >
+          <div class="item-avatar-wrapper">
+            <div class="item-avatar new-friends-avatar">👥</div>
+          </div>
+          <div class="item-content">
+            <div class="item-header-row">
+              <span class="item-name">新的朋友</span>
+            </div>
+            <span class="item-msg-snippet">查看收到的好友申请</span>
+          </div>
+          <span v-if="pendingRequests.length > 0" class="item-unread-badge pending-badge">
+            {{ pendingRequests.length }}
+          </span>
+        </div>
+
         <div 
           v-for="friend in sortedFriends" 
           :key="friend" 
@@ -95,7 +126,7 @@
           <div class="item-content">
             <div class="item-header-row">
               <span class="item-name">
-                {{ getFriendProfile(friend).username }}
+                {{ getFriendProfile(friend).remark || getFriendProfile(friend).username }}
                 <span v-if="isPinned(friend)" class="pin-indicator">📌</span>
               </span>
               <span class="item-time">12:30</span>
@@ -146,6 +177,9 @@
       <div class="context-menu-item" @click="handleTogglePin(menuFriendId)">
         <span>📌</span> {{ isPinned(menuFriendId) ? '取消置顶' : '置顶会话' }}
       </div>
+      <div class="context-menu-item" @click="handleEditRemark(menuFriendId)">
+        <span>✏️</span> 修改备注
+      </div>
       <div class="context-menu-divider"></div>
       <div class="context-menu-item delete" @click="handleDeleteFriend(menuFriendId)">
         <span>🗑️</span> 删除好友
@@ -166,13 +200,14 @@ export default {
     currentChat: Object,
     unreadCount: Object
   },
-  emits: ['selectChat', 'showCreateGroup'],
+  emits: ['selectChat', 'showCreateGroup', 'showProfile', 'editRemark'],
   setup(props, { emit }) {
     const myUserId = imClient.myUserId;
     const myUsername = imClient.myUsername;
     const myAvatar = imClient.myAvatar;
     const friends = imClient.friends;
     const friendProfilesMap = imClient.friendProfilesMap;
+    const pendingRequests = imClient.pendingRequests;
     const groups = imClient.groups;
 
     const activeTab = ref('friends');
@@ -182,15 +217,16 @@ export default {
       const id = friendIdInput.value.trim();
       if (!id) return;
       if (id === myUserId.value) {
-        alert(i18n.t('alert_add_self'));
+        toast.error(i18n.t('alert_add_self'));
         return;
       }
       imClient.addFriend(id);
-      friendIdInput.value = '';
+      // 点击添加后不清除输入框，允许无此用户时保留输入内容。用户可通过输入框内的叉叉手动清除。
     };
 
     const getFriendProfile = (friendId) => {
-      const p = friendProfilesMap.value[friendId];
+      if (!friendId) return { userId: '', username: '', avatar: '👤' };
+      const p = friendProfilesMap.value[friendId.toLowerCase()];
       return p ? p : { userId: friendId, username: friendId, avatar: '👤' };
     };
 
@@ -200,6 +236,15 @@ export default {
 
     const handleLogout = () => {
       imClient.disconnect();
+    };
+
+    const openProfileModal = () => {
+      emit('showProfile');
+    };
+
+    const handleEditRemark = (friendId) => {
+      closeContextMenu();
+      emit('editRemark', friendId);
     };
 
     const isLightTheme = ref(document.body.classList.contains('light-theme'));
@@ -280,9 +325,17 @@ export default {
     const sortedFriends = computed(() => {
       const list = Array.from(friends.value);
       return list.sort((a, b) => {
+        // 1. 置顶状态优先级最高
         const aPinned = isPinned(a) ? 1 : 0;
         const bPinned = isPinned(b) ? 1 : 0;
-        return bPinned - aPinned; // Pinned items come first
+        if (aPinned !== bPinned) {
+          return bPinned - aPinned;
+        }
+
+        // 2. 在线状态优先级次之（在线人员排在前面）
+        const aOnline = getFriendProfile(a).online ? 1 : 0;
+        const bOnline = getFriendProfile(b).online ? 1 : 0;
+        return bOnline - aOnline;
       });
     });
 
@@ -301,6 +354,7 @@ export default {
       myAvatar,
       friends,
       friendProfilesMap,
+      pendingRequests,
       groups,
       activeTab,
       friendIdInput,
@@ -320,7 +374,9 @@ export default {
       menuY,
       menuFriendId,
       openContextMenu,
-      closeContextMenu
+      closeContextMenu,
+      openProfileModal,
+      handleEditRemark
     };
   }
 };
@@ -455,23 +511,51 @@ export default {
   gap: 8px;
 }
 
-.search-input-wrapper input {
+.search-field-container {
+  position: relative;
   flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.search-field-container input {
+  width: 100%;
   height: 32px;
   background: var(--bg-sidebar-input);
   border: 1px solid var(--border-sidebar-input);
   border-radius: 6px;
-  padding: 6px 12px;
+  padding: 6px 28px 6px 12px;
   font-size: 13px;
   color: var(--text-sidebar-primary);
   outline: none;
   transition: all 0.25s ease;
 }
 
-.search-input-wrapper input:focus {
+.search-field-container input:focus {
   background: var(--bg-sidebar-input);
   border-color: #6366f1;
   box-shadow: 0 0 8px rgba(99, 102, 241, 0.3);
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--text-sidebar-secondary);
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  transition: color 0.2s ease;
+}
+
+.search-clear-btn:hover {
+  color: #ef4444;
 }
 
 .search-add-btn {
@@ -549,6 +633,11 @@ export default {
   font-weight: bold;
 }
 
+.new-friends-avatar {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+}
+
 .item-status-dot {
   position: absolute;
   bottom: -2px;
@@ -611,7 +700,7 @@ export default {
 
 .item-unread-badge {
   position: absolute;
-  top: 12px;
+  bottom: 10px;
   right: 12px;
   background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
   color: #ffffff;

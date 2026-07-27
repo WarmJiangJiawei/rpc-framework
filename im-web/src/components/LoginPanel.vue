@@ -56,6 +56,15 @@
           >
         </div>
 
+        <!-- Remember Me Checkbox -->
+        <div v-if="isLoginMode" class="form-group remember-me-container">
+          <label class="remember-me-label">
+            <input type="checkbox" v-model="rememberMe" :disabled="loading" class="hidden-checkbox">
+            <span class="custom-checkbox-box"></span>
+            <span class="remember-me-text">{{ t('remember_me_label') }}</span>
+          </label>
+        </div>
+
         <!-- Avatar Picker (Only for Register) -->
         <div v-if="!isLoginMode" class="form-group">
           <label>{{ t('input_avatar') }}</label>
@@ -73,7 +82,7 @@
         </div>
 
         <!-- Submit Button -->
-        <button class="btn-submit" @click="handleSubmit" :disabled="loading || !userId.trim() || !password.trim()">
+        <button class="btn-submit" @click="handleSubmit" :disabled="loading">
           <span v-if="loading">{{ t('btn_waiting') }}</span>
           <span v-else>{{ isLoginMode ? t('btn_login') : t('btn_register') }}</span>
         </button>
@@ -98,6 +107,7 @@ export default {
     const username = ref('');
     const password = ref('');
     const selectedAvatar = ref('🐱');
+    const rememberMe = ref(true);
 
     const loading = imClient.loading;
     const errorMessage = imClient.errorMessage;
@@ -110,12 +120,23 @@ export default {
     };
 
     const handleSubmit = () => {
-      const uid = userId.value.trim();
-      const pwd = password.value.trim();
-      if (!uid || !pwd) return;
+      // 提交时直接读取 DOM 元素中被填充的值，确保 100% 绕过事件同步滞后限制
+      const userEl = document.getElementById('userIdInput');
+      const passEl = document.getElementById('passwordInput');
+      const uid = userEl ? userEl.value.trim() : userId.value.trim();
+      const pwd = passEl ? passEl.value.trim() : password.value.trim();
+
+      if (!uid || !pwd) {
+        toast.error('请输入账号ID和密码');
+        return;
+      }
+
+      // 将最新拉取的值同步回 Vue 状态以便展示
+      userId.value = uid;
+      password.value = pwd;
 
       if (isLoginMode.value) {
-        imClient.connect(uid, pwd);
+        imClient.connect(uid, pwd, rememberMe.value);
       } else {
         const name = username.value.trim() || uid;
         imClient.register(uid, name, pwd, selectedAvatar.value);
@@ -134,12 +155,38 @@ export default {
       }
     };
 
+    const syncAutofill = () => {
+      const userEl = document.getElementById('userIdInput');
+      const passEl = document.getElementById('passwordInput');
+      if (userEl && userEl.value && userId.value !== userEl.value) {
+        userId.value = userEl.value;
+      }
+      if (passEl && passEl.value && password.value !== passEl.value) {
+        password.value = passEl.value;
+      }
+    };
+
+    let timer1, timer2, timer3;
+
     onMounted(() => {
       imClient.registerListener(imListener);
+      
+      // 多次延迟检测，因为不同浏览器在页面加载后触发填充的时机不同
+      timer1 = setTimeout(syncAutofill, 100);
+      timer2 = setTimeout(syncAutofill, 300);
+      timer3 = setTimeout(syncAutofill, 600);
+
+      document.addEventListener('change', syncAutofill);
+      window.addEventListener('focus', syncAutofill);
     });
 
     onUnmounted(() => {
       imClient.unregisterListener(imListener);
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      clearTimeout(timer3);
+      document.removeEventListener('change', syncAutofill);
+      window.removeEventListener('focus', syncAutofill);
     });
 
     return {
@@ -151,6 +198,7 @@ export default {
       username,
       password,
       selectedAvatar,
+      rememberMe,
       loading,
       errorMessage,
       avatarOptions,
@@ -172,31 +220,35 @@ export default {
 }
 
 .login-card {
-  background: rgba(30, 41, 59, 0.7);
+  background: var(--bg-login-card);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-login-card);
   border-radius: 20px;
   padding: 36px;
   width: 100%;
   max-width: 400px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-login-card);
   text-align: center;
 }
 
 .lang-bar {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   font-size: 11px;
-  color: var(--text-sidebar-secondary);
+  color: var(--text-login-secondary);
   gap: 6px;
   margin-top: -16px;
   margin-bottom: 12px;
+  line-height: 1;
 }
 
 .lang-bar span {
   cursor: pointer;
   transition: color 0.2s;
+  display: inline-flex;
+  align-items: center;
 }
 
 .lang-bar span:hover, .lang-bar span.active {
@@ -206,7 +258,9 @@ export default {
 
 .lang-bar .divider {
   cursor: default;
-  color: rgba(255, 255, 255, 0.15);
+  color: var(--border-login-card);
+  display: inline-flex;
+  align-items: center;
 }
 
 .logo {
@@ -235,7 +289,7 @@ export default {
 /* Mode toggles */
 .mode-toggle {
   display: flex;
-  border-bottom: 2px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 2px solid var(--border-login-card);
   margin-bottom: 24px;
 }
 
@@ -246,7 +300,7 @@ export default {
   padding: 10px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-sidebar-secondary);
+  color: var(--text-login-secondary);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -269,32 +323,33 @@ export default {
   display: block;
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-sidebar-secondary);
+  color: var(--text-login-secondary);
   margin-bottom: 6px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
-.form-group input {
+.form-group input:not([type="checkbox"]) {
   width: 100%;
-  background: rgba(15, 23, 42, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-login-input);
+  border: 1px solid var(--border-login-input);
   border-radius: 8px;
   padding: 10px 14px;
   font-size: 13px;
-  color: var(--text-sidebar-primary);
+  color: var(--text-login-primary);
   outline: none;
   transition: all 0.2s ease;
 }
 
-.form-group input:focus {
+.form-group input:not([type="checkbox"]):focus {
   border-color: #818cf8;
   box-shadow: 0 0 10px rgba(99, 102, 241, 0.25);
 }
 
-.form-group input:disabled {
-  background: rgba(255, 255, 255, 0.05);
-  color: #64748b;
+.form-group input:not([type="checkbox"]):disabled {
+  background: var(--bg-btn-disabled);
+  border-color: var(--border-btn-disabled);
+  color: var(--text-btn-disabled);
   cursor: not-allowed;
 }
 
@@ -310,21 +365,21 @@ export default {
   font-size: 22px;
   padding: 6px;
   text-align: center;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-login-avatar);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
-  background: rgba(15, 23, 42, 0.4);
+  background: var(--bg-login-avatar);
 }
 
 .avatar-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-login-avatar-hover);
   transform: scale(1.05);
 }
 
 .avatar-item.active {
   border-color: #818cf8;
-  background: rgba(99, 102, 241, 0.2);
+  background: var(--bg-login-avatar-active);
   box-shadow: 0 0 8px rgba(99, 102, 241, 0.3);
 }
 
@@ -349,9 +404,9 @@ export default {
 }
 
 .btn-submit:disabled {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.2);
+  background: var(--bg-btn-disabled);
+  border: 1px solid var(--border-btn-disabled);
+  color: var(--text-btn-disabled);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -361,5 +416,62 @@ export default {
   margin-top: 12px;
   font-size: 12px;
   text-align: center;
+}
+
+/* Remember Me Checkbox Custom Design */
+.remember-me-container {
+  margin-top: -6px;
+  margin-bottom: 20px;
+}
+
+.remember-me-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.hidden-checkbox {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.custom-checkbox-box {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-login-input);
+  border-radius: 4px;
+  outline: none;
+  background: var(--bg-login-input);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.hidden-checkbox:checked + .custom-checkbox-box {
+  background: #6366f1;
+  border-color: #6366f1;
+}
+
+.hidden-checkbox:checked + .custom-checkbox-box::after {
+  content: "✓";
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.remember-me-text {
+  font-size: 12px;
+  color: var(--text-login-secondary);
+  font-weight: 500;
 }
 </style>

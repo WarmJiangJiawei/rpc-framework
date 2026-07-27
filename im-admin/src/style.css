@@ -1,0 +1,18 @@
+/* Reset basic styling to allow Element Plus full-screen container layouts */
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  background-color: #0d1117;
+  color: #c9d1d9;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+#app {
+  width: 100%;
+}

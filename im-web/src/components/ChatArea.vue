@@ -4,9 +4,21 @@
       <!-- Chat Header -->
       <header class="chat-header">
         <div class="header-info">
-          <h2>{{ currentChat.type === 'single' ? getFriendProfile(currentChat.id).avatar + ' ' + getFriendProfile(currentChat.id).username : '👥 ' + getGroupName(currentChat.id) }}</h2>
+          <h2>
+            {{ currentChat.type === 'single' 
+                ? getFriendProfile(currentChat.id).avatar + ' ' + (getFriendProfile(currentChat.id).remark ? getFriendProfile(currentChat.id).remark + ' (' + getFriendProfile(currentChat.id).username + ')' : getFriendProfile(currentChat.id).username)
+                : '👥 ' + getGroupName(currentChat.id) }}
+          </h2>
           <span class="session-info" v-if="currentChat.type === 'group'">
             {{ t('header_members') }}: {{ getGroupMembers(currentChat.id).length }} {{ t('header_members_unit') }}
+          </span>
+          <span class="session-info profile-info" v-else>
+            <span class="status-badge" :class="{ online: getFriendProfile(currentChat.id).online }">
+              {{ getFriendProfile(currentChat.id).online ? '在线' : '离线' }}
+            </span>
+            <span v-if="getFriendProfile(currentChat.id).signature" class="sig-text" :title="getFriendProfile(currentChat.id).signature">
+              - “{{ getFriendProfile(currentChat.id).signature }}”
+            </span>
           </span>
         </div>
       </header>
@@ -150,8 +162,9 @@ export default {
     };
 
     const getFriendProfile = (friendId) => {
-      const p = friendProfilesMap.value[friendId];
-      return p ? p : { userId: friendId, username: friendId, avatar: '👤' };
+      if (!friendId) return { userId: '', username: '', avatar: '👤', signature: '', online: false };
+      const p = friendProfilesMap.value[friendId.trim().toLowerCase()];
+      return p ? p : { userId: friendId, username: friendId, avatar: '👤', signature: '', online: false };
     };
 
     const getSenderAvatar = (senderId) => {
@@ -161,7 +174,8 @@ export default {
 
     const getSenderName = (senderId) => {
       if (senderId === myUserId.value) return myUsername.value;
-      return getFriendProfile(senderId).username;
+      const p = getFriendProfile(senderId);
+      return p.remark || p.username;
     };
 
     // Actions
@@ -306,6 +320,39 @@ export default {
   padding: 2px 8px;
   border-radius: 6px;
   font-weight: 500;
+}
+
+.profile-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none !important;
+  padding: 0 !important;
+  margin-left: 12px;
+}
+
+.status-badge {
+  font-size: 11px;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.status-badge.online {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.15);
+}
+
+.sig-text {
+  font-size: 12px;
+  color: var(--text-chat-secondary);
+  font-style: italic;
+  max-width: 250px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* History */

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ginger IM Native</string>
+    <string name="title_login">IM 网关鉴权登录</string>
+    <string name="hint_host">网关 IP / 域名 (例如 10.0.2.2)</string>
+    <string name="hint_port">网关端口 (默认 52025)</string>
+    <string name="hint_token">用户鉴权 Token (例如 token-userA)</string>
+    <string name="btn_login">建立 TCP Socket 连接并上线</string>
+    <string name="title_main">会话大厅</string>
+    <string name="title_chat">实时聊天室</string>
+    <string name="hint_message">请输入消息内容...</string>
+    <string name="btn_send">发送</string>
+</resources>

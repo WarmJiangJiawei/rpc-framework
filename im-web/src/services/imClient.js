@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { toast } from './toast';
+import api from './api.js';
 
 class IMClientService {
   constructor() {
@@ -8,10 +9,12 @@ class IMClientService {
     this.myUserId = ref('');
     this.myUsername = ref('');
     this.myAvatar = ref('🐱');
+    this.mySignature = ref('');
     this.loading = ref(false);
     this.errorMessage = ref('');
     this.friends = ref(new Set());
     this.friendProfilesMap = ref({}); // 存储好友ID -> { username, avatar }
+    this.pendingRequests = ref([]); // 存储待处理的好友申请 profile 列表
     this.groups = ref([]);
     this.allMessages = ref({});
     this.unreadCount = ref({});
@@ -19,41 +22,52 @@ class IMClientService {
   }
 
   // 这里的 connect 方法内部执行 HTTP POST 登录
-  async connect(userId, password) {
+  async connect(userId, password, rememberMe = false) {
+    const normUserId = userId.trim().toLowerCase();
     this.loading.value = true;
     this.errorMessage.value = '';
-    this.myUserId.value = userId;
+    this.myUserId.value = normUserId;
 
     try {
-      const response = await fetch('http://127.0.0.1:8080/api/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ userId, password })
-      });
-
-      const data = await response.json();
+      const response = await api.post('/api/login', { userId: normUserId, password });
+      const data = response.data;
       this.loading.value = false;
 
       if (data.success) {
-        // 保存用户认证凭证到 localStorage，实现页面刷新自动重连
-        localStorage.setItem('im_userId', userId);
-        localStorage.setItem('im_password', password);
+        // 根据是否勾选"自动登录"，将凭证保存在 localStorage 或 sessionStorage 中
+        if (rememberMe) {
+          localStorage.setItem('im_userId', normUserId);
+          localStorage.setItem('im_password', password);
+          localStorage.setItem('im_remember_me', 'true');
+          sessionStorage.removeItem('im_userId');
+          sessionStorage.removeItem('im_password');
+        } else {
+          sessionStorage.setItem('im_userId', normUserId);
+          sessionStorage.setItem('im_password', password);
+          localStorage.removeItem('im_userId');
+          localStorage.removeItem('im_password');
+          localStorage.removeItem('im_remember_me');
+        }
 
         this.isLoggedIn.value = true;
-        this.myUsername.value = data.username || userId;
+        this.myUsername.value = data.username || normUserId;
         this.myAvatar.value = data.avatar || '🐱';
+        this.mySignature.value = data.signature || '';
         
         if (data.friends) {
-          this.friends.value = new Set(data.friends);
+          this.friends.value = new Set(data.friends.map(f => f.trim().toLowerCase()));
         }
         if (data.friendProfiles) {
           const map = {};
           data.friendProfiles.forEach(p => {
-            map[p.userId] = p;
+            if (p.userId) {
+              map[p.userId.trim().toLowerCase()] = p;
+            }
           });
           this.friendProfilesMap.value = map;
+        }
+        if (data.pendingRequests) {
+          this.pendingRequests.value = data.pendingRequests;
         }
         if (data.groups) {
           this.groups.value = data.groups.map(g => ({
@@ -62,9 +76,16 @@ class IMClientService {
             members: g.memberIds
           }));
         }
+        if (data.unreadCounts) {
+          const uCount = {};
+          for (const [senderId, count] of Object.entries(data.unreadCounts)) {
+            uCount[`single:${senderId.trim().toLowerCase()}`] = count;
+          }
+          this.unreadCount.value = uCount;
+        }
 
         // 2. 账号密码 HTTP 登录成功后，建立 WebSocket 并发送握手包进行 Netty 端的 Session 映射
-        this.connectWebSocket(userId);
+        this.connectWebSocket(normUserId);
 
       } else {
         this.errorMessage.value = data.message;
@@ -78,6 +99,7 @@ class IMClientService {
 
   // 建立 WebSocket 长连接通道，绑定长连接通道状态
   connectWebSocket(userId) {
+    const normUserId = userId.trim().toLowerCase();
     this.socket = new WebSocket('ws://127.0.0.1:9003/ws');
 
     this.socket.onopen = () => {
@@ -85,8 +107,8 @@ class IMClientService {
       // LOGIN_REQUEST 此时仅用作 Netty 网关内存 Session 绑定与 ZK 服务发现地址广播
       const loginRequest = {
         command: 1, 
-        userId: userId,
-        username: userId,
+        userId: normUserId,
+        username: normUserId,
         password: '', // HTTP 已验密，此处传递空字串触发服务端快速通道绑定
         serializerCode: 1
       };
@@ -114,19 +136,13 @@ class IMClientService {
 
   // 账号注册改为标准 HTTP POST REST API 请求
   async register(userId, username, password, avatar) {
+    const normUserId = userId.trim().toLowerCase();
     this.loading.value = true;
     this.errorMessage.value = '';
 
     try {
-      const response = await fetch('http://127.0.0.1:8080/api/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ userId, username, password, avatar })
-      });
-
-      const data = await response.json();
+      const response = await api.post('/api/register', { userId: normUserId, username, password, avatar });
+      const data = response.data;
       this.loading.value = false;
 
       // 通知 LoginPanel 进行注册结果展示回调
@@ -139,6 +155,24 @@ class IMClientService {
     }
   }
 
+  // 统一的 Reactivity 安全更新好友 Profiles 映射方法，强制触发 Vue3 界面刷新
+  updateProfileInMap(friendId, updates) {
+    if (!friendId) return;
+    const normFriendId = friendId.trim().toLowerCase();
+    const currentProfile = this.friendProfilesMap.value[normFriendId] || {
+      userId: normFriendId,
+      username: normFriendId,
+      avatar: '👤'
+    };
+    this.friendProfilesMap.value = {
+      ...this.friendProfilesMap.value,
+      [normFriendId]: {
+        ...currentProfile,
+        ...updates
+      }
+    };
+  }
+
   handleIncomingPacket(packet) {
     const cmd = packet.command;
     switch (cmd) {
@@ -148,20 +182,25 @@ class IMClientService {
 
       case 13: // FRIEND_STATUS_NOTIFICATION
         console.log('[IM-Client] Friend status changed', packet.userId, packet.online);
-        if (this.friendProfilesMap.value[packet.userId]) {
-          this.friendProfilesMap.value[packet.userId].online = packet.online;
-        }
+        this.updateProfileInMap(packet.userId, { online: packet.online });
+        break;
+
+      case 14: // KICKOUT_NOTIFICATION
+        console.warn('[IM-Client] Kickout notification received:', packet.reason);
+        toast.error(packet.reason || '您的账号已在其他设备登录，您已被迫下线！');
+        this.disconnect();
         break;
 
       case 3: // CHAT_MESSAGE
         this.appendMessage('single', packet.fromUserId === this.myUserId.value ? packet.toUserId : packet.fromUserId, packet);
-        if (packet.fromUserId !== this.myUserId.value && !this.friendProfilesMap.value[packet.fromUserId]) {
-          this.friendProfilesMap.value[packet.fromUserId] = {
-            userId: packet.fromUserId,
-            username: packet.fromUserId,
+        const normFromUser = packet.fromUserId.trim().toLowerCase();
+        if (normFromUser !== this.myUserId.value && !this.friendProfilesMap.value[normFromUser]) {
+          this.updateProfileInMap(normFromUser, {
+            userId: normFromUser,
+            username: normFromUser,
             avatar: '👤'
-          };
-          this.friends.value.add(packet.fromUserId);
+          });
+          this.friends.value.add(normFromUser);
         }
         break;
 
@@ -169,34 +208,54 @@ class IMClientService {
         if (packet.success) {
           if (packet.message === 'incoming_friend_request') {
             const applicant = packet.friendId;
-            const agree = confirm(`用户【${applicant}】请求添加您为好友，是否同意？`);
-            if (agree) {
-              this.addFriend(applicant);
-            }
+            api.get(`/api/user/profile?userId=${applicant}&currentUserId=${this.myUserId.value}`)
+              .then(res => {
+                const data = res.data;
+                if (data.success) {
+                  const exists = this.pendingRequests.value.some(r => r.userId.toLowerCase() === applicant.toLowerCase());
+                  if (!exists) {
+                    this.pendingRequests.value = [data, ...this.pendingRequests.value];
+                  }
+                  toast.info(`收到来自【${data.username || data.userId}】的好友申请！`);
+                }
+              })
+              .catch(() => {
+                const exists = this.pendingRequests.value.some(r => r.userId.toLowerCase() === applicant.toLowerCase());
+                if (!exists) {
+                  this.pendingRequests.value = [{
+                    userId: applicant,
+                    username: applicant,
+                    avatar: '👤'
+                  }, ...this.pendingRequests.value];
+                }
+                toast.info(`收到来自【${applicant}】的好友申请！`);
+              });
           } else if (packet.message === 'friend_request_sent') {
             toast.info('好友申请已发送，等待对方通过。');
           } else if (packet.message === 'approved') {
             const friendId = packet.friendId;
-            this.friends.value.add(friendId);
-            fetch(`http://127.0.0.1:8080/api/user/profile?userId=${friendId}`)
-              .then(res => res.json())
-              .then(data => {
+            const normFriendId = friendId.trim().toLowerCase();
+            this.friends.value.add(normFriendId);
+            this.pendingRequests.value = this.pendingRequests.value.filter(r => r.userId.toLowerCase() !== normFriendId);
+            api.get(`/api/user/profile?userId=${normFriendId}&currentUserId=${this.myUserId.value}`)
+              .then(res => {
+                const data = res.data;
                 if (data.success) {
-                  this.friendProfilesMap.value[friendId] = data;
+                  this.updateProfileInMap(normFriendId, data);
                 } else {
-                  this.friendProfilesMap.value[friendId] = {
-                    userId: friendId,
-                    username: friendId,
+                  this.updateProfileInMap(normFriendId, {
+                    userId: normFriendId,
+                    username: normFriendId,
                     avatar: '👤'
-                  };
+                  });
                 }
               })
               .catch(() => {
-                this.friendProfilesMap.value[friendId] = {
-                  userId: friendId,
-                  username: friendId,
+                this.updateProfileInMap(normFriendId, {
+                  userId: normFriendId,
+                  username: normFriendId,
                   avatar: '👤'
-                };
+                });
               });
             toast.success(`您与【${friendId}】已成功建立好友关系！`);
           }
@@ -266,16 +325,17 @@ class IMClientService {
 
   sendPrivateMessage(toUserId, content, msgType) {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+    const normToUserId = toUserId.trim().toLowerCase();
     const packet = {
       command: 3, // CHAT_MESSAGE
       fromUserId: this.myUserId.value,
-      toUserId: toUserId,
+      toUserId: normToUserId,
       message: content,
       msgType: msgType,
       serializerCode: 1
     };
     this.socket.send(JSON.stringify(packet));
-    this.appendMessage('single', toUserId, packet);
+    this.appendMessage('single', normToUserId, packet);
   }
 
   sendGroupMessage(toGroupId, content, msgType) {
@@ -307,23 +367,26 @@ class IMClientService {
 
   addFriend(friendId) {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+    const normFriendId = friendId.trim().toLowerCase();
     const request = {
       command: 4, // ADD_FRIEND_REQUEST
       userId: this.myUserId.value,
-      friendId: friendId,
+      friendId: normFriendId,
       serializerCode: 1
     };
     this.socket.send(JSON.stringify(request));
   }
 
   async deleteFriend(friendId) {
+    const normFriendId = friendId.trim().toLowerCase();
     try {
-      const res = await fetch(`http://127.0.0.1:8080/api/user/deleteFriend?userId=${this.myUserId.value}&friendId=${friendId}`, {
-        method: 'POST'
-      });
-      const data = await res.json();
+      const res = await api.post(`/api/user/deleteFriend?userId=${this.myUserId.value}&friendId=${normFriendId}`);
+      const data = res.data;
       if (data.success) {
-        this.friends.value.delete(friendId);
+        this.friends.value.delete(normFriendId);
+        const newMap = { ...this.friendProfilesMap.value };
+        delete newMap[normFriendId];
+        this.friendProfilesMap.value = newMap;
         return true;
       }
       return false;
@@ -363,11 +426,21 @@ class IMClientService {
 
   // 页面加载或刷新时，尝试读取本地缓存凭证执行自动登录重连
   async tryAutoLogin() {
-    const userId = localStorage.getItem('im_userId');
-    const password = localStorage.getItem('im_password');
+    // 1. 优先从 sessionStorage 读取（代表活跃的标签页会话刷新）
+    let userId = sessionStorage.getItem('im_userId');
+    let password = sessionStorage.getItem('im_password');
+    let rememberMe = false;
+
+    // 2. 若无，则尝试从 localStorage 读取（代表勾选了自动登录的长期会话）
+    if (!userId || !password) {
+      userId = localStorage.getItem('im_userId');
+      password = localStorage.getItem('im_password');
+      rememberMe = localStorage.getItem('im_remember_me') === 'true';
+    }
+
     if (userId && password) {
       console.log('[IM-Client] Found cached credentials, auto-connecting for user:', userId);
-      await this.connect(userId, password);
+      await this.connect(userId, password, rememberMe);
       return true;
     }
     return false;
@@ -378,16 +451,79 @@ class IMClientService {
       this.socket.close();
       this.socket = null;
     }
-    // 退出登录时，清除本地缓存凭证
+    // 退出登录时，清除本地缓存凭证及会话凭证
     localStorage.removeItem('im_userId');
     localStorage.removeItem('im_password');
+    localStorage.removeItem('im_remember_me');
+    sessionStorage.removeItem('im_userId');
+    sessionStorage.removeItem('im_password');
 
     this.isLoggedIn.value = false;
     this.friends.value = new Set();
     this.friendProfilesMap.value = {};
+    this.pendingRequests.value = [];
     this.groups.value = [];
     this.allMessages.value = {};
     this.unreadCount.value = {};
+    this.mySignature.value = '';
+  }
+
+  // 修改个人资料 (包含签名、头像、昵称)
+  async updateProfile(username, avatar, signature) {
+    this.loading.value = true;
+    try {
+      const response = await api.post('/api/user/update', {
+        userId: this.myUserId.value,
+        username,
+        avatar,
+        signature
+      });
+      const data = response.data;
+      this.loading.value = false;
+      if (data.success) {
+        this.myUsername.value = username;
+        this.myAvatar.value = avatar;
+        this.mySignature.value = signature;
+        toast.success('个人信息更新成功！');
+        return true;
+      } else {
+        toast.error(data.message || '更新失败，请重试');
+        return false;
+      }
+    } catch (err) {
+      console.error('[IM-Client] Update profile failed', err);
+      this.loading.value = false;
+      toast.error('网络连接失败，请确保服务端正常运行');
+      return false;
+    }
+  }
+
+  // 修改好友备注
+  async updateFriendRemark(friendId, remark) {
+    const normFriendId = friendId.trim().toLowerCase();
+    this.loading.value = true;
+    try {
+      const response = await api.post('/api/user/updateRemark', {
+        userId: this.myUserId.value,
+        friendId: normFriendId,
+        remark
+      });
+      const data = response.data;
+      this.loading.value = false;
+      if (data.success) {
+        this.updateProfileInMap(normFriendId, { remark });
+        toast.success('备注修改成功！');
+        return true;
+      } else {
+        toast.error(data.message || '修改备注失败');
+        return false;
+      }
+    } catch (err) {
+      console.error('[IM-Client] Update remark failed', err);
+      this.loading.value = false;
+      toast.error('网络连接失败，请确保服务端正常运行');
+      return false;
+    }
   }
 }
 

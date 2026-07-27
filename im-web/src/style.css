@@ -45,6 +45,19 @@
   --primary-accent: #6366f1;
   --primary-accent-hover: #4f46e5;
   --primary-accent-light: rgba(99, 102, 241, 0.2);
+
+  /* Login Panel specific variables (Dark Mode) */
+  --bg-login-card: rgba(30, 41, 59, 0.7);
+  --border-login-card: rgba(255, 255, 255, 0.08);
+  --shadow-login-card: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  --bg-login-input: rgba(15, 23, 42, 0.4);
+  --border-login-input: rgba(255, 255, 255, 0.08);
+  --text-login-primary: #f9fafb;
+  --text-login-secondary: #9ca3af;
+  --bg-login-avatar: rgba(15, 23, 42, 0.4);
+  --border-login-avatar: rgba(255, 255, 255, 0.08);
+  --bg-login-avatar-hover: rgba(255, 255, 255, 0.08);
+  --bg-login-avatar-active: rgba(99, 102, 241, 0.2);
 }
 
 /* ========================================================
@@ -97,6 +110,19 @@ body.light-theme {
   --primary-accent: #6366f1;
   --primary-accent-hover: #4f46e5;
   --primary-accent-light: rgba(99, 102, 241, 0.1);
+
+  /* Login Panel specific variables (Light Mode) */
+  --bg-login-card: rgba(255, 255, 255, 0.85);
+  --border-login-card: rgba(255, 255, 255, 0.7);
+  --shadow-login-card: 0 25px 50px -12px rgba(15, 23, 42, 0.08);
+  --bg-login-input: #ffffff;
+  --border-login-input: #cbd5e1;
+  --text-login-primary: #0f172a;
+  --text-login-secondary: #475569;
+  --bg-login-avatar: #f1f5f9;
+  --border-login-avatar: #cbd5e1;
+  --bg-login-avatar-hover: #e2e8f0;
+  --bg-login-avatar-active: rgba(99, 102, 241, 0.1);
 }
 
 /* Global Reset Styles */
