@@ -1,120 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/primary_dark">
+    android:background="@color/bg_main">
 
-    <LinearLayout
+    <!-- 1. 微信风格顶部 Header Toolbar -->
+    <RelativeLayout
+        android:id="@+id/layout_header"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:background="#1E293B"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
+        android:layout_height="56dp"
+        android:background="@color/card_bg"
+        android:elevation="4dp"
         android:paddingHorizontal="16dp">
 
-        <View
-            android:id="@+id/v_status_indicator"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
-            android:background="@color/online_green"
-            android:layout_marginEnd="12dp" />
-
         <TextView
-            android:id="@+id/tv_main_status"
-            android:layout_width="0dp"
+            android:id="@+id/tv_main_title"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="TCP Socket 已在线"
-            android:textColor="@color/white"
-            android:textSize="16sp"
+            android:layout_centerVertical="true"
+            android:text="Ginger IM (消息)"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
-    </LinearLayout>
+        <TextView
+            android:id="@+id/tv_connection_indicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_toEndOf="@id/tv_main_title"
+            android:layout_centerVertical="true"
+            android:layout_marginStart="10dp"
+            android:text="● 已接入网关"
+            android:textColor="@color/online_green"
+            android:textSize="12sp" />
 
-    <ScrollView
+        <TextView
+            android:id="@+id/btn_quick_add"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:text="➕"
+            android:textColor="@color/primary_blue"
+            android:textSize="22sp"
+            android:padding="6dp" />
+
+    </RelativeLayout>
+
+    <!-- 2. 微信风格底部 Bottom Navigation -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottom_navigation"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:layout_alignParentBottom="true"
+        android:background="@color/card_bg"
+        app:itemIconTint="@color/tab_item_color"
+        app:itemTextColor="@color/tab_item_color"
+        app:menu="@menu/bottom_nav_menu" />
+
+    <!-- 3. 主内容区域 (会话列表 / 通讯录 / 个人中心) -->
+    <FrameLayout
+        android:id="@+id/fl_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="16dp">
+        android:layout_below="@id/layout_header"
+        android:layout_above="@id/bottom_navigation" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="进入即时通讯房间测试"
-                android:textColor="#94A3B8"
-                android:textSize="14sp"
-                android:layout_marginBottom="12dp" />
-
-            <!-- 单聊会话卡片 -->
-            <LinearLayout
-                android:id="@+id/btn_open_single_chat"
-                android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:background="#1E293B"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:padding="16dp"
-                android:layout_marginBottom="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="单聊房间 (Target: token-B)"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="进入 >"
-                    android:textColor="@color/accent_blue" />
-            </LinearLayout>
-
-            <!-- 群聊会话卡片 -->
-            <LinearLayout
-                android:id="@+id/btn_open_group_chat"
-                android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:background="#1E293B"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:padding="16dp"
-                android:layout_marginBottom="12dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="分布式大群聊 (Group: group-101)"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="进入 >"
-                    android:textColor="@color/accent_blue" />
-            </LinearLayout>
-
-            <!-- 离线消息拉取卡片 -->
-            <Button
-                android:id="@+id/btn_sync_offline"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:text="手动发起 CMD=0x0A 离线消息增量拉取"
-                android:backgroundTint="#334155"
-                android:textColor="@color/white"
-                android:layout_marginTop="16dp" />
-
-        </LinearLayout>
-    </ScrollView>
-
-</LinearLayout>
+</RelativeLayout>

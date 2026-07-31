@@ -3,80 +3,161 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/primary_dark"
-    android:padding="24dp"
-    android:gravity="center">
+    android:background="@color/bg_main"
+    android:paddingHorizontal="28dp"
+    android:gravity="center_horizontal">
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- Ginger IM 专属电光 Icon -->
+    <FrameLayout
+        android:layout_width="76dp"
+        android:layout_height="76dp"
+        android:background="@drawable/bg_wechat_btn"
+        android:layout_marginBottom="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="⚡"
+            android:textSize="38sp" />
+    </FrameLayout>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/app_name"
-        android:textColor="@color/accent_blue"
-        android:textSize="28sp"
+        android:text="Ginger IM 账号登录"
+        android:textColor="@color/text_primary"
+        android:textSize="22sp"
         android:textStyle="bold"
-        android:layout_marginBottom="8dp" />
+        android:letterSpacing="0.02"
+        android:layout_marginBottom="36dp" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/title_login"
+    <!-- 极简账号输入框 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_wechat_input"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:layout_marginBottom="16dp">
+
+        <TextView
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:text="账号"
+            android:textColor="@color/text_secondary"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/et_user_id"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="输入用户名 (如 user_01)"
+            android:singleLine="true"
+            android:text="user_01"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_muted"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <!-- 极简密码输入框 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_wechat_input"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:layout_marginBottom="32dp">
+
+        <TextView
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:text="密码"
+            android:textColor="@color/text_secondary"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/et_password"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="请输入密码"
+            android:inputType="textPassword"
+            android:singleLine="true"
+            android:text="123456"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_muted"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <!-- 蓝紫渐变科技感大登录按钮 -->
+    <Button
+        android:id="@+id/btn_login"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:text="登录"
         android:textColor="@color/white"
+        android:backgroundTint="@color/primary_blue"
         android:textSize="16sp"
-        android:layout_marginBottom="32dp" />
-
-    <EditText
-        android:id="@+id/et_host"
-        android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:hint="@string/hint_host"
-        android:textColorHint="#64748B"
-        android:textColor="@color/white"
-        android:text="127.0.0.1"
-        android:background="#1E293B"
-        android:paddingHorizontal="16dp"
-        android:layout_marginBottom="16dp" />
-
-    <EditText
-        android:id="@+id/et_port"
-        android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:hint="@string/hint_port"
-        android:textColorHint="#64748B"
-        android:textColor="@color/white"
-        android:text="52025"
-        android:inputType="number"
-        android:background="#1E293B"
-        android:paddingHorizontal="16dp"
-        android:layout_marginBottom="16dp" />
-
-    <EditText
-        android:id="@+id/et_token"
-        android:layout_width="match_parent"
-        android:layout_height="50dp"
-        android:hint="@string/hint_token"
-        android:textColorHint="#64748B"
-        android:textColor="@color/white"
-        android:text="token-android-user"
-        android:background="#1E293B"
-        android:paddingHorizontal="16dp"
+        android:textStyle="bold"
         android:layout_marginBottom="24dp" />
 
-    <Button
-        android:id="@+id/btn_connect"
-        android:layout_width="match_parent"
-        android:layout_height="54dp"
-        android:text="@string/btn_login"
-        android:textColor="@color/white"
-        android:backgroundTint="@color/accent_blue"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+    <!-- 极简底栏操作链接 -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
 
+        <TextView
+            android:id="@+id/tv_register_link"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="注册新账号"
+            android:textColor="@color/primary_blue"
+            android:textSize="14sp"
+            android:padding="8dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="|"
+            android:textColor="@color/card_border"
+            android:textSize="14sp"
+            android:layout_gravity="center_vertical" />
+
+        <TextView
+            android:id="@+id/tv_forgot_password"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="找回密码"
+            android:textColor="@color/primary_blue"
+            android:textSize="14sp"
+            android:padding="8dp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- 状态指示 -->
     <TextView
         android:id="@+id/tv_status"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="#94A3B8"
-        android:textSize="14sp"
-        android:layout_marginTop="16dp" />
+        android:textColor="@color/text_muted"
+        android:textSize="12sp"
+        android:layout_marginBottom="24dp"
+        android:text="Ginger Distributed IM Security Protected" />
 
 </LinearLayout>

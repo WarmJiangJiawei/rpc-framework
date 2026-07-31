@@ -18,18 +18,19 @@
             android:text="sender"
             android:textColor="#64748B"
             android:textSize="11sp"
-            android:layout_marginBottom="2dp" />
+            android:layout_marginBottom="3dp"
+            android:layout_marginStart="4dp" />
 
         <TextView
             android:id="@+id/tv_received_content"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:maxWidth="260dp"
-            android:background="@color/received_bubble"
+            android:maxWidth="270dp"
+            android:background="@drawable/bg_bubble_received"
             android:textColor="@color/white"
             android:textSize="15sp"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="10dp" />
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="11dp" />
 
     </LinearLayout>
 

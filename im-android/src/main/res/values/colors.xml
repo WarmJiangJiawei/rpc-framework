@@ -7,11 +7,25 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- Custom Theme Palette -->
-    <color name="primary_dark">#121824</color>
+    <!-- Ginger IM Modern Dark Tech Palette (专属科技暗黑调) -->
+    <color name="bg_main">#0B0F17</color>
+    <color name="card_bg">#151C2C</color>
+    <color name="card_border">#232D42</color>
+    <color name="input_bg">#1A2337</color>
+    <color name="wechat_input_bg">#1A2337</color>
+    <color name="primary_blue">#3B82F6</color>
+    <color name="primary_indigo">#6366F1</color>
+    <color name="accent_cyan">#06B6D4</color>
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="text_muted">#64748B</color>
+
+    <color name="online_green">#10B981</color>
+    <color name="offline_red">#EF4444</color>
+
+    <!-- Backward Compatibility Aliases -->
+    <color name="primary_dark">#0B0F17</color>
     <color name="accent_blue">#3B82F6</color>
     <color name="sent_bubble">#2563EB</color>
     <color name="received_bubble">#1E293B</color>
-    <color name="online_green">#10B981</color>
-    <color name="offline_red">#EF4444</color>
 </resources>

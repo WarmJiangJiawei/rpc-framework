@@ -1,0 +1,30 @@
+package org.ginger.im.client.db
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Android 本地 Room 消息离线持久化 Entity
+ *
+ * @author ginger
+ */
+@Entity(
+    tableName = "local_messages",
+    indices = [
+        Index(value = ["msgId"], unique = true),
+        Index(value = ["senderId", "receiverId"])
+    ]
+)
+data class LocalMessageEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val msgId: String,
+    val senderId: String,
+    val receiverId: String,
+    val content: String,
+    val chatType: Int = 0, // 0-单聊, 1-群聊
+    val isSentByMe: Boolean,
+    val status: Int = 1, // 0-发送中, 1-已送达, 2-被拒收
+    val timestamp: Long = System.currentTimeMillis()
+)

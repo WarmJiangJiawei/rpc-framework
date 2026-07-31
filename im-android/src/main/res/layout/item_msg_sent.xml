@@ -1,36 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
     android:paddingVertical="6dp">
 
+    <!-- 发送方气泡与左侧红色感叹号❗组合 -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentEnd="true"
-        android:orientation="vertical"
-        android:gravity="end">
+        android:layout_gravity="end"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
+        <!-- 微信式被拒收红色感叹号 Icon -->
         <TextView
-            android:id="@+id/tv_sent_content"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxWidth="260dp"
-            android:background="@color/sent_bubble"
+            android:id="@+id/tv_blocked_ic"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@color/offline_red"
             android:textColor="@color/white"
-            android:textSize="15sp"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="10dp" />
+            android:text="!"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:visibility="gone"
+            android:layout_marginEnd="8dp" />
 
-        <TextView
-            android:id="@+id/tv_sent_status"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="已送达"
-            android:textColor="#94A3B8"
-            android:textSize="11sp"
-            android:layout_marginTop="2dp" />
+            android:orientation="vertical"
+            android:gravity="end">
+
+            <TextView
+                android:id="@+id/tv_sent_content"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxWidth="270dp"
+                android:background="@drawable/bg_bubble_sent"
+                android:textColor="@color/white"
+                android:textSize="15sp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp" />
+
+            <TextView
+                android:id="@+id/tv_sent_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="已送达"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:layout_marginTop="3dp"
+                android:layout_marginEnd="4dp" />
+        </LinearLayout>
 
     </LinearLayout>
 
-</RelativeLayout>
+    <!-- 微信 1:1 专属灰色拒收提示小字 -->
+    <TextView
+        android:id="@+id/tv_blocked_tip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="消息已发出，但被对方拒收了。"
+        android:textColor="@color/text_muted"
+        android:textSize="12sp"
+        android:visibility="gone"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp" />
+
+</LinearLayout>

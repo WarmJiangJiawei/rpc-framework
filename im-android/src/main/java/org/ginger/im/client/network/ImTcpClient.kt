@@ -31,12 +31,21 @@ object ImTcpClient {
     var port: Int = 52025
     var token: String = ""
     var userId: String = ""
-        private set
 
     val isConnected = AtomicBoolean(false)
     val isConnecting = AtomicBoolean(false)
 
     var listener: MessageListener? = null
+    var messageCallback: ((String, String, String) -> Unit)? = null
+    var connectionCallback: ((Boolean, String) -> Unit)? = null
+
+    fun setMessageListener(callback: (String, String, String) -> Unit) {
+        this.messageCallback = callback
+    }
+
+    fun setConnectionListener(callback: (Boolean, String) -> Unit) {
+        this.connectionCallback = callback
+    }
 
     private var readThread: Thread? = null
     private val timerScheduler: ScheduledExecutorService = Executors.newScheduledThreadPool(2)
@@ -45,10 +54,13 @@ object ImTcpClient {
     /**
      * 发起 TCP 连接并进行 Token 鉴权 (CMD = 0x01)
      */
-    fun connect(host: String, port: Int, token: String) {
+    fun connect(host: String, port: Int, token: String, userId: String = "") {
         this.host = host
         this.port = port
         this.token = token
+        if (userId.isNotEmpty()) {
+            this.userId = userId
+        }
 
         if (isConnecting.get() || isConnected.get()) return
 
@@ -70,11 +82,14 @@ object ImTcpClient {
             // 2. 接收 CMD = 0x02 鉴权成功响应
             val respFrame = ImProtocolFrame.readFromStream(input!!)
             if (respFrame.command == 0x02.toByte()) {
-                this.userId = token
+                if (this.userId.isEmpty()) {
+                    this.userId = token
+                }
                 isConnected.set(true)
                 isConnecting.set(false)
 
                 listener?.onConnected(userId)
+                connectionCallback?.invoke(true, "● 已连接")
 
                 startReadLoop()
                 startHeartbeatTimer()
@@ -86,6 +101,7 @@ object ImTcpClient {
             isConnected.set(false)
             closeSocket()
             listener?.onError(e)
+            connectionCallback?.invoke(false, "● 未连接")
         }
     }
 
@@ -102,6 +118,15 @@ object ImTcpClient {
                     // 收到 CMD = 0x05 聊天消息时，自动回复 CMD = 0x09 Client ACK
                     if (frame.command == 0x05.toByte()) {
                         sendClientAck(payloadText)
+                        try {
+                            val node = mapper.readTree(payloadText)
+                            val s = if (node.has("senderId")) node.get("senderId").asText() else ""
+                            val r = if (node.has("receiverId")) node.get("receiverId").asText() else ""
+                            val c = if (node.has("content")) node.get("content").asText() else payloadText
+                            messageCallback?.invoke(s, r, c)
+                        } catch (e: Exception) {
+                            messageCallback?.invoke("", "", payloadText)
+                        }
                     }
 
                     listener?.onMessageReceived(frame, payloadText)
@@ -182,7 +207,7 @@ object ImTcpClient {
         }
     }
 
-    fun disconnect(reason: String) {
+    fun disconnect(reason: String = "User logout") {
         if (isConnected.compareAndSet(true, false)) {
             heartbeatFuture?.cancel(true)
             closeSocket()

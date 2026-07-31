@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_card_rounded"
+    android:padding="24dp">
+
+    <!-- 1. 顶部标题栏 -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="添加新的好友"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_close_dialog"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:text="✕"
+            android:textColor="@color/text_muted"
+            android:textSize="18sp"
+            android:padding="4dp" />
+    </RelativeLayout>
+
+    <!-- 2. 高挡科技光晕 Header Icon 组合 -->
+    <RelativeLayout
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_wechat_btn"
+        android:layout_marginBottom="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerInParent="true"
+            android:text="✨"
+            android:textSize="32sp" />
+    </RelativeLayout>
+
+    <!-- 3. 输入框 1: 对方账号 ID -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="对方微信号 / 账号 ID"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp"
+        android:layout_marginBottom="6dp" />
+
+    <EditText
+        android:id="@+id/et_dialog_friend_id"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:background="@drawable/bg_input_box"
+        android:hint="输入对方微信号"
+        android:textColorHint="@color/text_muted"
+        android:textColor="@color/text_primary"
+        android:paddingHorizontal="14dp"
+        android:textSize="14sp"
+        android:singleLine="true"
+        android:layout_marginBottom="14dp" />
+
+    <!-- 4. 输入框 2: 打招呼与验证申请留言 -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="验证打招呼留言"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp"
+        android:layout_marginBottom="6dp" />
+
+    <EditText
+        android:id="@+id/et_dialog_greeting"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:background="@drawable/bg_input_box"
+        android:hint="我是..."
+        android:textColorHint="@color/text_muted"
+        android:textColor="@color/text_primary"
+        android:paddingHorizontal="14dp"
+        android:textSize="14sp"
+        android:singleLine="true"
+        android:layout_marginBottom="24dp" />
+
+    <!-- 5. 底部按钮区 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_dialog_cancel"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:text="取消"
+            android:textColor="@color/text_secondary"
+            android:backgroundTint="@color/input_bg"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btn_dialog_confirm"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1.5"
+            android:text="发送好友申请"
+            android:textColor="@color/white"
+            android:backgroundTint="@color/primary_blue"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:layout_marginStart="12dp" />
+    </LinearLayout>
+
+</LinearLayout>

@@ -8,13 +8,13 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true"
+        android:icon="@android:drawable/sym_def_app_icon"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
 
-        <!-- 1. 网关配置与 Token 鉴权登录页 -->
+        <!-- 1. 登录 Activity -->
         <activity
             android:name=".ui.LoginActivity"
             android:exported="true"
@@ -25,6 +25,12 @@
             </intent-filter>
         </activity>
 
+        <!-- 1.1 专属注册新账号 Activity -->
+        <activity
+            android:name=".ui.RegisterActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- 2. 主会话与连接状态感知的 Chat List 页 -->
         <activity
             android:name=".ui.MainActivity"
@@ -33,6 +39,24 @@
         <!-- 3. 实时聊天气泡窗口页 -->
         <activity
             android:name=".ui.ChatActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 4. 新的朋友 (好友申请与审核通知页) -->
+        <activity
+            android:name=".ui.NewFriendsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 5. 微信 1:1 好友详细资料与名片页 -->
+        <activity
+            android:name=".ui.FriendProfileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 6. 商业级群聊详细信息与管理页 -->
+        <activity
+            android:name=".ui.GroupDetailActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
