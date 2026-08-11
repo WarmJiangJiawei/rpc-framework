@@ -87,6 +87,19 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <!-- 11. 朋友圈 Timeline Activity -->
+        <activity
+            android:name=".ui.MomentsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 12. 1v1 音视频呼叫 Activity -->
+        <activity
+            android:name=".ui.RtcCallActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
     </application>
+
 
 </manifest>

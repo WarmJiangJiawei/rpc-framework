@@ -39,4 +39,9 @@ public class ChatMessageDTO {
     // 标注风控核查的敏感字段
     @RiskField
     private String content;
+
+    private java.util.List<String> atUserIds;
+    private Integer isRecalled;
+    private Integer isRead;
 }
+

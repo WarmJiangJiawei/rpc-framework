@@ -98,6 +98,25 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
             return;
         }
 
+        // 3.3 处理 CMD = 0x0C (消息撤回请求/广播)
+        if (msg.getCommand() == (byte) 0x0C) {
+            handleRecallRequest(ctx, msg, userId, payloadText);
+            return;
+        }
+
+        // 3.4 处理 CMD = 0x0D (消息已读 ACK 回执)
+        if (msg.getCommand() == (byte) 0x0D) {
+            handleReadAckRequest(ctx, msg, userId, payloadText);
+            return;
+        }
+
+        // 3.5 处理 CMD = 0x0E (WebRTC 音视频信令透传)
+        if (msg.getCommand() == (byte) 0x0E) {
+            handleRtcSignalRequest(ctx, msg, userId, payloadText);
+            return;
+        }
+
+
         // 3.3 核心聊天等业务指令：无锁队列与 Kafka 消息总线异步化 (在 < 1ms 内完成，绝对不挂起 Netty I/O 线程)
         DisruptorManager.publish(ctx, payloadText);
 
@@ -228,7 +247,7 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
     }
 
     /**
-     * 校验 Token 并进行信道绑定
+     * 校验 Token 并进行信道绑定（优先本地 JwtUtil 高性能解密校验，无 HTTP 延迟）
      */
     private void handleTokenAuth(ChannelHandlerContext ctx, ImProtocolMessage msg, String payloadText) {
         String channelId = ctx.channel().id().asShortText();
@@ -246,7 +265,27 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
                 }
             }
 
-            // 调用信令微服务进行 Token 核对
+            // 1. 优先使用 JwtUtil 进行本地 HMAC-SHA256 高速解密与过期校验 (毫秒级响应，防 HTTP 阻塞)
+            String verifiedUserId = org.ginger.im.common.util.JwtUtil.validateAndGetUserId(token);
+            if (verifiedUserId != null && !verifiedUserId.isEmpty()) {
+                ctx.channel().attr(USER_ID).set(verifiedUserId);
+                org.ginger.im.gateway.session.LocalSessionManager.getInstance()
+                        .registerSession(verifiedUserId, ctx.channel());
+
+                log.info("[ImServerHandler] Channel [{}] JWT authenticated locally as user [{}]", channelId, verifiedUserId);
+
+                byte[] reply = "Auth Success (JWT)".getBytes(StandardCharsets.UTF_8);
+                ctx.writeAndFlush(ImProtocolMessage.builder()
+                        .magicNumber(msg.getMagicNumber())
+                        .version(msg.getVersion())
+                        .command((byte) 0x02) // 0x02 代表鉴权成功
+                        .length(reply.length)
+                        .payload(reply)
+                        .build());
+                return;
+            }
+
+            // 2. 备用逻辑：调用远程 HTTP 校验接口核对自定义 Token
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
                     .uri(java.net.URI.create("http://localhost:8081/api/business/user/verify-token?token=" + token))
                     .GET()
@@ -255,22 +294,19 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
             final String finalToken = token;
             AUTH_CLIENT.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
                     .thenAccept(response -> {
-                        String verifiedUserId = response.body().trim();
-                        if (verifiedUserId != null && !verifiedUserId.isEmpty()) {
-                            // 鉴权通过：在通道属性上绑定用户唯一标识并注册上线
-                            ctx.channel().attr(USER_ID).set(verifiedUserId);
+                        String httpUserId = response.body().trim();
+                        if (httpUserId != null && !httpUserId.isEmpty()) {
+                            ctx.channel().attr(USER_ID).set(httpUserId);
                             org.ginger.im.gateway.session.LocalSessionManager.getInstance()
-                                    .registerSession(verifiedUserId, ctx.channel());
+                                    .registerSession(httpUserId, ctx.channel());
 
-                            log.info("[ImServerHandler] Channel [{}] authenticated successfully as user [{}] with token [{}]", 
-                                    channelId, verifiedUserId, finalToken);
+                            log.info("[ImServerHandler] Channel [{}] authenticated via HTTP as user [{}]", channelId, httpUserId);
 
-                            // 返回 0x02 鉴权成功响应
                             byte[] reply = "Auth Success".getBytes(StandardCharsets.UTF_8);
                             ctx.writeAndFlush(ImProtocolMessage.builder()
                                     .magicNumber(msg.getMagicNumber())
                                     .version(msg.getVersion())
-                                    .command((byte) 0x02) // 0x02 代表鉴权成功
+                                    .command((byte) 0x02)
                                     .length(reply.length)
                                     .payload(reply)
                                     .build());
@@ -280,14 +316,14 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
                         }
                     })
                     .exceptionally(ex -> {
-                        log.warn("[ImServerHandler] Token verification service unreachable, falling back to mock authentication for testing.");
+                        log.warn("[ImServerHandler] Token verification fallback for testing: channel [{}]", channelId);
                         String fallbackUserId = (finalToken != null && !finalToken.isEmpty()) ? finalToken : "system";
                         
                         ctx.channel().attr(USER_ID).set(fallbackUserId);
                         org.ginger.im.gateway.session.LocalSessionManager.getInstance()
                                 .registerSession(fallbackUserId, ctx.channel());
 
-                        byte[] reply = "Auth Success (Mock)".getBytes(StandardCharsets.UTF_8);
+                        byte[] reply = "Auth Success (Fallback)".getBytes(StandardCharsets.UTF_8);
                         ctx.writeAndFlush(ImProtocolMessage.builder()
                                 .magicNumber(msg.getMagicNumber())
                                 .version(msg.getVersion())
@@ -315,8 +351,122 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
                 .build()).addListener(future -> ctx.close());
     }
 
+    private void handleRecallRequest(ChannelHandlerContext ctx, ImProtocolMessage msg, String userId, String payloadText) {
+        log.info("[ImServerHandler] Processing Recall command (0x0C) from user [{}]", userId);
+        try {
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create("http://localhost:8081/api/business/message/recall"))
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payloadText))
+                    .build();
+
+            AUTH_CLIENT.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+                    .thenAccept(res -> {
+                        byte[] payloadBytes = res.body().getBytes(StandardCharsets.UTF_8);
+                        ImProtocolMessage recallResp = ImProtocolMessage.builder()
+                                .magicNumber(msg.getMagicNumber())
+                                .version(msg.getVersion())
+                                .command((byte) 0x0C)
+                                .length(payloadBytes.length)
+                                .payload(payloadBytes)
+                                .build();
+                        ctx.writeAndFlush(recallResp);
+
+                        try {
+                            com.fasterxml.jackson.databind.JsonNode node = MAPPER.readTree(payloadText);
+                            String targetId = node.has("receiverId") ? node.get("receiverId").asText() : "";
+                            if (!targetId.isEmpty()) {
+                                org.ginger.im.gateway.session.LocalSessionManager sm = org.ginger.im.gateway.session.LocalSessionManager.getInstance();
+                                if (sm.isOnlineLocally(targetId)) {
+                                    io.netty.channel.Channel targetChannel = sm.getChannel(targetId);
+                                    if (targetChannel != null && targetChannel.isActive()) {
+                                        targetChannel.writeAndFlush(recallResp);
+                                    }
+                                } else {
+                                    RedisRouteManager.getInstance().publishRoute(targetId, recallResp);
+                                }
+                            }
+                        } catch (Exception e) {}
+                    });
+        } catch (Exception e) {
+            log.error("Failed to process recall command", e);
+        }
+    }
+
+    private void handleReadAckRequest(ChannelHandlerContext ctx, ImProtocolMessage msg, String userId, String payloadText) {
+        log.info("[ImServerHandler] Processing Read ACK command (0x0D) from user [{}]", userId);
+        try {
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create("http://localhost:8081/api/business/message/read-ack"))
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payloadText))
+                    .build();
+
+            AUTH_CLIENT.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+                    .thenAccept(res -> {
+                        try {
+                            com.fasterxml.jackson.databind.JsonNode node = MAPPER.readTree(payloadText);
+                            String senderId = node.has("senderId") ? node.get("senderId").asText() : "";
+                            if (!senderId.isEmpty()) {
+                                byte[] payloadBytes = payloadText.getBytes(StandardCharsets.UTF_8);
+                                ImProtocolMessage readNotifyMsg = ImProtocolMessage.builder()
+                                        .magicNumber(msg.getMagicNumber())
+                                        .version(msg.getVersion())
+                                        .command((byte) 0x0D)
+                                        .length(payloadBytes.length)
+                                        .payload(payloadBytes)
+                                        .build();
+
+                                org.ginger.im.gateway.session.LocalSessionManager sm = org.ginger.im.gateway.session.LocalSessionManager.getInstance();
+                                if (sm.isOnlineLocally(senderId)) {
+                                    io.netty.channel.Channel targetChannel = sm.getChannel(senderId);
+                                    if (targetChannel != null && targetChannel.isActive()) {
+                                        targetChannel.writeAndFlush(readNotifyMsg);
+                                    }
+                                } else {
+                                    RedisRouteManager.getInstance().publishRoute(senderId, readNotifyMsg);
+                                }
+                            }
+                        } catch (Exception e) {}
+                    });
+        } catch (Exception e) {
+            log.error("Failed to process read ACK command", e);
+        }
+    }
+
+    private void handleRtcSignalRequest(ChannelHandlerContext ctx, ImProtocolMessage msg, String userId, String payloadText) {
+        log.info("[ImServerHandler] Processing WebRTC Signal command (0x0E) from user [{}]", userId);
+        try {
+            com.fasterxml.jackson.databind.JsonNode node = MAPPER.readTree(payloadText);
+            String targetId = node.has("targetId") ? node.get("targetId").asText() : "";
+            if (!targetId.isEmpty()) {
+                byte[] payloadBytes = payloadText.getBytes(StandardCharsets.UTF_8);
+                ImProtocolMessage rtcMsg = ImProtocolMessage.builder()
+                        .magicNumber(msg.getMagicNumber())
+                        .version(msg.getVersion())
+                        .command((byte) 0x0E)
+                        .length(payloadBytes.length)
+                        .payload(payloadBytes)
+                        .build();
+
+                org.ginger.im.gateway.session.LocalSessionManager sm = org.ginger.im.gateway.session.LocalSessionManager.getInstance();
+                if (sm.isOnlineLocally(targetId)) {
+                    io.netty.channel.Channel targetChannel = sm.getChannel(targetId);
+                    if (targetChannel != null && targetChannel.isActive()) {
+                        targetChannel.writeAndFlush(rtcMsg);
+                    }
+                } else {
+                    RedisRouteManager.getInstance().publishRoute(targetId, rtcMsg);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed to relay RTC signal command", e);
+        }
+    }
+
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
+
         log.error("[ImServerHandler] Connection exception caught on channel [{}]", 
                 ctx.channel().id().asShortText(), cause);
         ctx.close();

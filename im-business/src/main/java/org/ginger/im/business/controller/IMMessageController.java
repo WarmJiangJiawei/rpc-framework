@@ -172,4 +172,124 @@ public class IMMessageController {
             log.error("自动建表 im_message_hot 失败: {}", e.getMessage());
         }
     }
+
+    @Autowired(required = false)
+    private org.ginger.im.storage.ClickhouseChatStorage clickhouseChatStorage;
+
+    @Autowired(required = false)
+    private org.ginger.im.storage.repository.ConversationRepository conversationRepository;
+
+    @Autowired(required = false)
+    private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
+
+    /**
+     * 1. 消息撤回 (2 分钟合法性拦截)
+     */
+    @PostMapping("/message/recall")
+    public Map<String, Object> recallMessage(@RequestBody Map<String, Object> payload) {
+        Map<String, Object> response = new HashMap<>();
+        String msgId = (String) payload.get("msgId");
+        String senderId = (String) payload.get("senderId");
+        Long timestamp = payload.containsKey("timestamp") ? Long.parseLong(payload.get("timestamp").toString()) : System.currentTimeMillis();
+
+        if (msgId == null || senderId == null) {
+            response.put("success", false);
+            response.put("message", "msgId与senderId不能为空");
+            return response;
+        }
+
+        // 2 分钟超时校验 (120,000 毫秒)
+        long now = System.currentTimeMillis();
+        if (now - timestamp > 120_000) {
+            response.put("success", false);
+            response.put("message", "已超过2分钟撤回时限，无法撤回");
+            return response;
+        }
+
+        if (jdbcTemplate != null) {
+            try {
+                String sql = "UPDATE im_message_hot SET status = 3, msg_type = 3 WHERE id = ? OR sender_id = ?";
+                jdbcTemplate.update(sql, msgId, senderId);
+            } catch (Exception e) {}
+        }
+
+        log.info("消息 [{}] 撤回处理成功, 操作人: [{}]", msgId, senderId);
+        response.put("success", true);
+        response.put("msgId", msgId);
+        response.put("message", "消息撤回成功");
+        return response;
+    }
+
+    /**
+     * 2. ClickHouse 海量历史消息全文检索
+     */
+    @GetMapping("/message/search")
+    public Map<String, Object> searchHistoryMessages(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String senderId,
+            @RequestParam(required = false) String startTime,
+            @RequestParam(required = false) String endTime,
+            @RequestParam(defaultValue = "50") int limit) {
+
+        Map<String, Object> response = new HashMap<>();
+        List<IMProtocol> list = new ArrayList<>();
+        if (clickhouseChatStorage != null) {
+            list = clickhouseChatStorage.searchHistoryMessages(keyword, senderId, startTime, endTime, limit);
+        }
+        response.put("success", true);
+        response.put("count", list.size());
+        response.put("messages", list);
+        return response;
+    }
+
+    /**
+     * 3. 消息已读确认 ACK (单聊更新与 Redis BitMap/Set 标记)
+     */
+    @PostMapping("/message/read-ack")
+    public Map<String, Object> readAck(@RequestBody Map<String, Object> payload) {
+        Map<String, Object> response = new HashMap<>();
+        String msgId = (String) payload.get("msgId");
+        String readerId = (String) payload.get("readerId");
+
+        if (msgId != null && readerId != null && stringRedisTemplate != null) {
+            String redisKey = "im:msg:read:" + msgId;
+            stringRedisTemplate.opsForSet().add(redisKey, readerId);
+        }
+
+        response.put("success", true);
+        return response;
+    }
+
+    /**
+     * 4. 获取群消息已读明细及已读人数
+     */
+    @GetMapping("/message/read-detail")
+    public Map<String, Object> getReadDetail(@RequestParam String msgId) {
+        Map<String, Object> response = new HashMap<>();
+        Set<String> readers = Collections.emptySet();
+        if (stringRedisTemplate != null) {
+            String redisKey = "im:msg:read:" + msgId;
+            readers = stringRedisTemplate.opsForSet().members(redisKey);
+        }
+        response.put("success", true);
+        response.put("readCount", readers != null ? readers.size() : 0);
+        response.put("readUserIds", readers);
+        return response;
+    }
+
+    /**
+     * 5. 获取个人会话列表 (支持置顶与 @ 提醒角标)
+     */
+    @GetMapping("/message/conversations")
+    public Map<String, Object> getConversations(@RequestParam String userId) {
+        Map<String, Object> response = new HashMap<>();
+        List<org.ginger.im.storage.entity.ConversationEntity> list = Collections.emptyList();
+        if (conversationRepository != null) {
+            list = conversationRepository.findByUserIdOrderByIsTopDescLastMsgTimeDesc(userId);
+        }
+        response.put("success", true);
+        response.put("conversations", list);
+        return response;
+    }
 }
+

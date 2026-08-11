@@ -21,7 +21,12 @@ data class ImProtocolFrame(
         const val MAGIC_NUMBER: Int = 0xCAFEBABE.toInt()
         const val VERSION: Byte = 1
 
+        const val CMD_RECALL: Byte = 0x0C.toByte()
+        const val CMD_READ_ACK: Byte = 0x0D.toByte()
+        const val CMD_RTC_SIGNAL: Byte = 0x0E.toByte()
+
         @Throws(IOException::class)
+
         fun readFromStream(`in`: DataInputStream): ImProtocolFrame {
             val magic = `in`.readInt()
             if (magic != MAGIC_NUMBER) {

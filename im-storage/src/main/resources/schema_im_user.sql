@@ -86,3 +86,96 @@ CREATE TABLE IF NOT EXISTS `im_group_member` (
   UNIQUE KEY `uk_group_user` (`group_id`, `user_id`),
   KEY `idx_group_id` (`group_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IM 群成员关系表';
+
+-- =========================================================
+-- IM 用户会话列表表 (im_conversation)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_conversation` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `user_id` VARCHAR(64) NOT NULL COMMENT '归属用户 ID',
+  `peer_id` VARCHAR(64) NOT NULL COMMENT '对端 ID (单聊为好友 user_id，群聊为 group_id)',
+  `chat_type` TINYINT NOT NULL DEFAULT 0 COMMENT '会话类型: 0-单聊, 1-群聊',
+  `last_msg_id` VARCHAR(64) DEFAULT NULL COMMENT '最后一条消息 ID',
+  `last_msg_content` VARCHAR(512) DEFAULT NULL COMMENT '最后一条消息摘要',
+  `last_msg_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '最后一条消息时间',
+  `unread_count` INT NOT NULL DEFAULT 0 COMMENT '未读数',
+  `has_at` TINYINT NOT NULL DEFAULT 0 COMMENT '是否有@提醒: 0-无, 1-有',
+  `is_top` TINYINT NOT NULL DEFAULT 0 COMMENT '是否置顶: 0-否, 1-是',
+  `is_mute` TINYINT NOT NULL DEFAULT 0 COMMENT '免打扰: 0-否, 1-是',
+  `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_peer` (`user_id`, `peer_id`),
+  KEY `idx_user_update` (`user_id`, `update_time` DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IM 用户会话列表表';
+
+-- =========================================================
+-- 朋友圈 Feed 主表 (im_feed)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_feed` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `feed_id` VARCHAR(64) NOT NULL COMMENT '动态唯一 ID',
+  `user_id` VARCHAR(64) NOT NULL COMMENT '发布者用户 ID',
+  `content` TEXT DEFAULT NULL COMMENT '动态文本内容',
+  `location` VARCHAR(128) DEFAULT NULL COMMENT '地理位置名称',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_feed_id` (`feed_id`),
+  KEY `idx_user_time` (`user_id`, `create_time` DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='朋友圈 Feed 动态主表';
+
+-- =========================================================
+-- 朋友圈媒体附件表 (im_feed_media)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_feed_media` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `feed_id` VARCHAR(64) NOT NULL COMMENT '动态 ID',
+  `media_url` VARCHAR(512) NOT NULL COMMENT '资源 URL',
+  `media_type` TINYINT NOT NULL DEFAULT 0 COMMENT '0-图片, 1-视频',
+  `sort_order` INT NOT NULL DEFAULT 0 COMMENT '排序顺序',
+  PRIMARY KEY (`id`),
+  KEY `idx_feed_id` (`feed_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='朋友圈动态媒体附件表';
+
+-- =========================================================
+-- 朋友圈点赞记录表 (im_feed_like)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_feed_like` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `feed_id` VARCHAR(64) NOT NULL COMMENT '动态 ID',
+  `user_id` VARCHAR(64) NOT NULL COMMENT '点赞用户 ID',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '点赞时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_feed_user` (`feed_id`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='朋友圈点赞记录表';
+
+-- =========================================================
+-- 朋友圈评论记录表 (im_feed_comment)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_feed_comment` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `comment_id` VARCHAR(64) NOT NULL COMMENT '评论唯一 ID',
+  `feed_id` VARCHAR(64) NOT NULL COMMENT '动态 ID',
+  `user_id` VARCHAR(64) NOT NULL COMMENT '评论人用户 ID',
+  `reply_user_id` VARCHAR(64) DEFAULT NULL COMMENT '回复目标用户 ID',
+  `content` TEXT NOT NULL COMMENT '评论内容',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '评论时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_comment_id` (`comment_id`),
+  KEY `idx_feed_id` (`feed_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='朋友圈评论记录表';
+
+-- =========================================================
+-- ClickHouse 归档表结构 (im_history_log)
+-- =========================================================
+-- CREATE TABLE IF NOT EXISTS default.im_history_log (
+--     msg_id String,
+--     seq_id Int64,
+--     sender_id String,
+--     receiver_id String,
+--     chat_type UInt8,
+--     msg_type UInt8,
+--     content String,
+--     created_at DateTime DEFAULT now()
+-- ) ENGINE = MergeTree()
+-- ORDER BY (receiver_id, created_at, seq_id);
+

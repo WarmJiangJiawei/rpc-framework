@@ -167,4 +167,63 @@ public class ClickhouseChatStorage {
         }
         log.info("Clickhouse buffer queue completely drained. Shutdown finished.");
     }
+
+    /**
+     * 按关键字、发送者、时间范围检索 ClickHouse 海量历史消息
+     */
+    public List<org.ginger.im.common.IMProtocol> searchHistoryMessages(String keyword, String senderId, String startTime, String endTime, int limit) {
+        List<org.ginger.im.common.IMProtocol> result = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT sender_id, receiver_id, content, chat_type, created_date FROM default.im_history_log WHERE 1=1 ");
+        List<Object> params = new ArrayList<>();
+
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            sql.append(" AND content LIKE ? ");
+            params.add("%" + keyword.trim() + "%");
+        }
+        if (senderId != null && !senderId.trim().isEmpty()) {
+            sql.append(" AND sender_id = ? ");
+            params.add(senderId.trim());
+        }
+        if (startTime != null && !startTime.trim().isEmpty()) {
+            sql.append(" AND created_date >= ? ");
+            params.add(startTime);
+        }
+        if (endTime != null && !endTime.trim().isEmpty()) {
+            sql.append(" AND created_date <= ? ");
+            params.add(endTime);
+        }
+
+        sql.append(" ORDER BY created_date DESC LIMIT ?");
+        params.add(limit > 0 ? limit : 50);
+
+        try (Connection conn = DriverManager.getConnection(url, "default", "");
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+
+            for (int i = 0; i < params.size(); i++) {
+                Object p = params.get(i);
+                if (p instanceof Integer) {
+                    ps.setInt(i + 1, (Integer) p);
+                } else {
+                    ps.setString(i + 1, p.toString());
+                }
+            }
+
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    org.ginger.im.common.IMProtocol msg = org.ginger.im.common.IMProtocol.builder()
+                            .senderId(rs.getString("sender_id"))
+                            .receiverId(rs.getString("receiver_id"))
+                            .content(rs.getString("content"))
+                            .chatType(rs.getInt("chat_type"))
+                            .timestamp(rs.getTimestamp("created_date") != null ? rs.getTimestamp("created_date").getTime() : System.currentTimeMillis())
+                            .build();
+                    result.add(msg);
+                }
+            }
+        } catch (Throwable e) {
+            log.warn("Clickhouse 海量历史搜索降级/失败: {}", e.getMessage());
+        }
+        return result;
+    }
 }
+

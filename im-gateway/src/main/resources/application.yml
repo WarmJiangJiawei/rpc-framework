@@ -7,6 +7,14 @@ im:
     http-kick-port: 52026
 
 spring:
+  application:
+    name: im-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+        group: DEFAULT_GROUP
   data:
     redis:
       host: 103.236.98.220

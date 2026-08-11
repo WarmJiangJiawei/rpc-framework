@@ -31,5 +31,9 @@ data class LocalMessageEntity(
     val quoteContent: String? = null,
     val isSentByMe: Boolean,
     val status: Int = 1, // 0-发送中, 1-已送达, 2-被拒收
+    val isRecalled: Boolean = false,
+    val isRead: Boolean = false,
+    val atUserIds: String? = null,
     val timestamp: Long = System.currentTimeMillis()
 )
+

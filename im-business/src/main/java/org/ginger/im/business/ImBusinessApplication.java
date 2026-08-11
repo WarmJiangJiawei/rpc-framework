@@ -14,6 +14,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @SpringBootApplication(scanBasePackages = {"org.ginger.im"})
 @EntityScan(basePackages = {"org.ginger.im.storage.entity"})
 @EnableJpaRepositories(basePackages = {"org.ginger.im.storage.repository"})
+@org.springframework.cloud.client.discovery.EnableDiscoveryClient
 public class ImBusinessApplication {
 
     public static void main(String[] args) {

@@ -144,11 +144,13 @@ class MessageAdapter(
                 tvBlockedIc.visibility = View.GONE
                 tvBlockedTip.visibility = View.GONE
                 tvStatus.visibility = View.VISIBLE
-                tvStatus.text = when (item.status) {
-                    0 -> "发送中..."
-                    1 -> "已送达"
+                tvStatus.text = when {
+                    item.status == 0 -> "发送中..."
+                    item.isRead -> "已读"
+                    item.status == 1 -> "已送达"
                     else -> ""
                 }
+
 
                 if (isImageMessage(item.content)) {
                     tvContent.visibility = View.GONE

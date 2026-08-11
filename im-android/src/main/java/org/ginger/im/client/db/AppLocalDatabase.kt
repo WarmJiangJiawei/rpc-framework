@@ -10,7 +10,7 @@ import androidx.room.RoomDatabase
  *
  * @author ginger
  */
-@Database(entities = [LocalMessageEntity::class], version = 3, exportSchema = false)
+@Database(entities = [LocalMessageEntity::class], version = 4, exportSchema = false)
 abstract class AppLocalDatabase : RoomDatabase() {
 
     abstract fun messageDao(): MessageDao

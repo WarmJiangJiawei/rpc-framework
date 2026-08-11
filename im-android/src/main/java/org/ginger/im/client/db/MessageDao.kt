@@ -50,8 +50,21 @@ interface MessageDao {
     suspend fun updateStatus(msgId: String, status: Int)
 
     /**
+     * 标记消息为已撤回
+     */
+    @Query("UPDATE local_messages SET isRecalled = 1, msgType = 9, content = :recallTip WHERE msgId = :msgId")
+    suspend fun markMessageRecalled(msgId: String, recallTip: String)
+
+    /**
+     * 标记消息为已读
+     */
+    @Query("UPDATE local_messages SET isRead = 1 WHERE msgId = :msgId")
+    suspend fun markMessageRead(msgId: String)
+
+    /**
      * 查询当前用户的所有消息（用于无网时恢复会话列表）
      */
     @Query("SELECT * FROM local_messages ORDER BY timestamp DESC")
     fun getAllMessages(): LiveData<List<LocalMessageEntity>>
 }
+

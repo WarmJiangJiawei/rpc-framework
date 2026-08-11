@@ -51,8 +51,8 @@ public class ImGatewayServer {
             ChannelFuture future = bootstrap.bind(port).sync();
             log.info("IM Gateway Server successfully bound and listening on port: {}", port);
 
-            // 动态注册并开始定时刷新网关在协调中心处的活跃租约 (25s 心跳频率)
-            startRegistryRenew(port);
+            // 动态注册至 Nacos 注册中心 (127.0.0.1:8848)
+            registerToNacos(port);
             startHttpKickEndpoint();
 
             // 4. 注册优雅关闭的 JVM 钩子，确保突然退出时网络资源正常回收
@@ -65,17 +65,37 @@ public class ImGatewayServer {
         }
     }
 
+    private com.alibaba.nacos.api.naming.NamingService namingService;
+
+    private void registerToNacos(int port) {
+        try {
+            String nacosServerAddr = System.getProperty("nacos.server-addr", "127.0.0.1:8848");
+            log.info("[NacosRegistry] Registering Netty Gateway node (port {}) to Nacos at {} ...", port, nacosServerAddr);
+            namingService = com.alibaba.nacos.api.naming.NamingFactory.createNamingService(nacosServerAddr);
+            namingService.registerInstance("im-gateway", "127.0.0.1", port);
+            log.info("[NacosRegistry] Successfully registered 'im-gateway' instance (127.0.0.1:{}) to Nacos Registry Center!", port);
+        } catch (Exception e) {
+            log.warn("[NacosRegistry] Failed to register to Nacos (Nacos Server offline): {}. Running standalone.", e.getMessage());
+        }
+    }
+
+    private void unregisterFromNacos(int port) {
+        if (namingService != null) {
+            try {
+                namingService.deregisterInstance("im-gateway", "127.0.0.1", port);
+                log.info("[NacosRegistry] Successfully deregistered 'im-gateway' instance (127.0.0.1:{}) from Nacos.", port);
+            } catch (Exception e) {
+                log.warn("[NacosRegistry] Failed to deregister from Nacos: {}", e.getMessage());
+            }
+        }
+    }
+
     /**
-     * 优雅停机，释放所有 EventLoopGroup 的系统资源
+     * 优雅停机，释放所有 EventLoopGroup 的系统资源与 Nacos 租约
      */
     public void shutdown() {
-        // 关闭注册续租调度器
-        try {
-            registryScheduler.shutdownNow();
-        } catch (Exception e) {}
-
-        // 主动注销节点
-        unregisterFromCoordinator(port);
+        // 主动从 Nacos 注册中心注销节点
+        unregisterFromNacos(port);
 
         if (bossGroup != null && !bossGroup.isShuttingDown()) {
             bossGroup.shutdownGracefully();
@@ -88,48 +108,6 @@ public class ImGatewayServer {
         org.ginger.im.gateway.disruptor.DisruptorManager.shutdown();
         org.ginger.im.gateway.route.RedisRouteManager.getInstance().shutdown();
         org.ginger.im.gateway.session.UnackedMessageManager.getInstance().shutdown();
-    }
-
-    private static final java.net.http.HttpClient REG_CLIENT = java.net.http.HttpClient.newHttpClient();
-    
-    private final java.util.concurrent.ScheduledExecutorService registryScheduler = 
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread thread = new Thread(r, "gateway-registry-renew");
-                thread.setDaemon(true);
-                return thread;
-            });
-
-    private void startRegistryRenew(int port) {
-        registryScheduler.scheduleAtFixedRate(() -> {
-            try {
-                java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                        .uri(java.net.URI.create("http://localhost:8081/api/business/gateway/register?ip=127.0.0.1&port=" + port))
-                        .POST(java.net.http.HttpRequest.BodyPublishers.noBody())
-                        .build();
-                REG_CLIENT.sendAsync(request, java.net.http.HttpResponse.BodyHandlers.ofString())
-                        .thenAccept(res -> log.debug("[Registry] Renewed lease with coordinator on port: {}", port))
-                        .exceptionally(ex -> {
-                            log.debug("[Registry] Coordinator offline, lease renewal skipped.");
-                            return null;
-                        });
-            } catch (Exception e) {
-                log.error("Failed to renew gateway registry lease", e);
-            }
-        }, 0, 25, java.util.concurrent.TimeUnit.SECONDS);
-    }
-
-    private void unregisterFromCoordinator(int port) {
-        try {
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://localhost:8081/api/business/gateway/unregister?ip=127.0.0.1&port=" + port))
-                    .POST(java.net.http.HttpRequest.BodyPublishers.noBody())
-                    .build();
-            // 同步发送，确保进程终止前完成注销
-            REG_CLIENT.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
-            log.info("[Registry] Successfully unregistered gateway from coordinator.");
-        } catch (Exception e) {
-            log.warn("[Registry] Failed to unregister gateway (Coordinator offline)");
-        }
     }
 
     private void startHttpKickEndpoint() {

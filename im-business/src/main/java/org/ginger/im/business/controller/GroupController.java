@@ -35,6 +35,9 @@ public class GroupController {
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
+    @Autowired(required = false)
+    private org.redisson.api.RedissonClient redissonClient;
+
     @jakarta.annotation.PostConstruct
     public void ensureGroupTablesExist() {
         try {
@@ -127,6 +130,20 @@ public class GroupController {
             response.put("success", false);
             response.put("message", "发起群聊至少需要选择 2 位好友 (含群主共 3 人以上)");
             return response;
+        }
+
+        org.redisson.api.RLock lock = null;
+        if (redissonClient != null) {
+            lock = redissonClient.getLock("im:lock:group:create:" + ownerId);
+            try {
+                if (!lock.tryLock(3, 10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    response.put("success", false);
+                    response.put("message", "并发建群请求处理中，请稍后再试");
+                    return response;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
 
         try {
@@ -254,6 +271,10 @@ public class GroupController {
             response.put("success", false);
             response.put("message", "创建群组失败: " + e.getMessage());
             return response;
+        } finally {
+            if (lock != null && lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
         }
     }
 

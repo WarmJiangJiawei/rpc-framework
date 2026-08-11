@@ -28,4 +28,8 @@ public class IMProtocol implements Serializable {
     private int msgType;       // 0-文本, 3-图片
     private String content;    // 消息载荷
     private long timestamp;    // 时间戳
+    private java.util.List<String> atUserIds; // @提醒的目标用户列表
+    private Integer isRecalled; // 0-正常, 1-已被撤回
+    private Integer isRead;     // 0-未读, 1-已读
 }
+

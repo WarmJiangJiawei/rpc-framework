@@ -78,9 +78,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     receiverId = entity.receiverId,
                     content = entity.content,
                     isSentByMe = isMyMsg,
-                    status = entity.status
+                    status = entity.status,
+                    isRead = entity.isRead
                 )
             }
+        }
+    }
+
+    /**
+     * 撤回消息
+     */
+    fun recallMessage(msgId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            messageDao.markMessageRecalled(msgId, "你撤回了一条消息")
+        }
+    }
+
+    /**
+     * 标记为已读
+     */
+    fun markMessageRead(msgId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            messageDao.markMessageRead(msgId)
         }
     }
 
@@ -157,6 +176,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val receiverId: String,
         val content: String,
         val isSentByMe: Boolean,
-        val status: Int = 1 // 0-发送中, 1-已送达, 2-被拒收
+        val status: Int = 1, // 0-发送中, 1-已送达, 2-被拒收
+        val isRead: Boolean = false
     )
 }
+
