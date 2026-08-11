@@ -10,7 +10,8 @@
                 : '👥 ' + getGroupName(currentChat.id) }}
           </h2>
           <span class="session-info" v-if="currentChat.type === 'group'">
-            {{ t('header_members') }}: {{ getGroupMembers(currentChat.id).length }} {{ t('header_members_unit') }}
+            {{ getGroupMembers(currentChat.id).length }} 人
+            <button class="btn-group-detail-header" @click="showGroupDetailModal = true" title="群详情与成员列表">⚙️ 群详情</button>
           </span>
           <span class="session-info profile-info" v-else>
             <span class="status-badge" :class="{ online: getFriendProfile(currentChat.id).online }">
@@ -28,24 +29,30 @@
         <div 
           v-for="(msg, idx) in activeMessages" 
           :key="idx" 
-          class="message-row"
-          :class="{ self: msg.fromUserId === myUserId }"
         >
-          <div class="msg-avatar">
-            {{ getSenderAvatar(msg.fromUserId) }}
+          <!-- 系统进群/退群等提示消息 -->
+          <div v-if="isSystemNotice(msg)" class="system-notice-row">
+            <span class="system-notice-pill">{{ getNoticeText(msg) }}</span>
           </div>
-          <div class="msg-bubble-wrapper">
-            <span class="sender-name" v-if="msg.fromUserId !== myUserId">{{ getSenderName(msg.fromUserId) }}</span>
-            <div class="msg-bubble" :class="'msg-type-' + msg.msgType">
-              <!-- Text -->
-              <div v-if="msg.msgType === 0">{{ msg.message }}</div>
-              <!-- Emoji -->
-              <div v-else-if="msg.msgType === 1" class="emoji-message">{{ msg.message }}</div>
-              <!-- Voice -->
-              <div v-else-if="msg.msgType === 2" class="voice-message">
-                <button class="btn-play-voice" @click="playVoice(msg.message)">
-                  🔊 {{ t('btn_play_voice') }}
-                </button>
+
+          <!-- 普通聊天消息 -->
+          <div v-else class="message-row" :class="{ self: msg.fromUserId === myUserId }">
+            <div class="msg-avatar">
+              {{ getSenderAvatar(msg.fromUserId) }}
+            </div>
+            <div class="msg-bubble-wrapper">
+              <span class="sender-name" v-if="msg.fromUserId !== myUserId">{{ getSenderName(msg.fromUserId) }}</span>
+              <div class="msg-bubble" :class="'msg-type-' + msg.msgType">
+                <!-- Text -->
+                <div v-if="msg.msgType === 0">{{ msg.message || msg.content }}</div>
+                <!-- Emoji -->
+                <div v-else-if="msg.msgType === 1" class="emoji-message">{{ msg.message || msg.content }}</div>
+                <!-- Voice -->
+                <div v-else-if="msg.msgType === 2" class="voice-message">
+                  <button class="btn-play-voice" @click="playVoice(msg.message || msg.content)">
+                    🔊 {{ t('btn_play_voice') }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -98,6 +105,70 @@
       <span class="placeholder-icon">💬</span>
       <h2>{{ t('placeholder_title') }}</h2>
       <p>{{ t('placeholder_desc') }}</p>
+    </div>
+
+    <!-- Group Details Modal -->
+    <div v-if="showGroupDetailModal && currentChat && currentChat.type === 'group'" class="modal-backdrop" @click="showGroupDetailModal = false">
+      <div class="modal-card group-detail-card" @click.stop>
+        <div class="modal-header">
+          <h3>群聊详情 - {{ getGroupName(currentChat.id) }}</h3>
+          <button class="modal-close-btn" @click="showGroupDetailModal = false">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="group-members-section">
+            <div class="section-title">
+              <span>群成员 ({{ getGroupMembers(currentChat.id).length }}人)</span>
+              <button class="btn-add-member" @click="openAddMemberModal">+ 邀请好友</button>
+            </div>
+            <div class="members-grid">
+              <div 
+                v-for="mId in getGroupMembers(currentChat.id)" 
+                :key="mId" 
+                class="member-card"
+              >
+                <span class="member-avatar">{{ getSenderAvatar(mId) }}</span>
+                <span class="member-name">{{ getSenderName(mId) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="group-actions-section">
+            <button class="btn-leave-group" @click="handleLeaveGroup">退出群聊</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Invite Friends to Group Modal -->
+    <div v-if="showAddMemberModal" class="modal-backdrop" @click="showAddMemberModal = false">
+      <div class="modal-card invite-card" @click.stop>
+        <div class="modal-header">
+          <h3>邀请好友加入群聊</h3>
+          <button class="modal-close-btn" @click="showAddMemberModal = false">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="members-select-list">
+            <div 
+              v-for="friend in availableFriendsToInvite" 
+              :key="friend" 
+              class="select-item"
+              :class="{ selected: selectedMembersToInvite.includes(friend) }"
+              @click="toggleInviteMember(friend)"
+            >
+              <span class="chk"></span>
+              <div class="friend-info">
+                <span class="friend-avatar">{{ getFriendProfile(friend).avatar }}</span>
+                <span class="member-id">{{ getFriendProfile(friend).remark || getFriendProfile(friend).username }}</span>
+              </div>
+            </div>
+            <div v-if="availableFriendsToInvite.length === 0" class="empty-select">暂无其他好友可拉入</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" @click="showAddMemberModal = false">取消</button>
+          <button class="btn-confirm" @click="confirmAddMembers" :disabled="selectedMembersToInvite.length === 0">直接拉入</button>
+        </div>
+      </div>
     </div>
   </main>
 </template>
@@ -152,14 +223,31 @@ export default {
 
     // Group utilities
     const getGroupName = (groupId) => {
-      const g = groups.value.find(item => item.id === groupId);
-      return g ? g.name : groupId;
+      if (!groupId) return '';
+      const g = groups.value.find(item => item.id === groupId || item.groupId === groupId);
+      if (g && (g.name || g.groupName)) {
+        return g.name || g.groupName;
+      }
+      return groupId;
     };
 
     const getGroupMembers = (groupId) => {
-      const g = groups.value.find(item => item.id === groupId);
-      return g ? g.members : [];
+      if (!groupId) return [];
+      const g = groups.value.find(item => item.id === groupId || item.groupId === groupId);
+      return g ? (g.members || g.memberIds || []) : [];
     };
+
+    watch(() => props.currentChat, (newChat) => {
+      if (newChat && newChat.type === 'group') {
+        imClient.fetchGroupDetail(newChat.id);
+      }
+    }, { immediate: true });
+
+    watch(showGroupDetailModal, (newVal) => {
+      if (newVal && props.currentChat && props.currentChat.type === 'group') {
+        imClient.fetchGroupDetail(props.currentChat.id);
+      }
+    });
 
     const getFriendProfile = (friendId) => {
       if (!friendId) return { userId: '', username: '', avatar: '👤', signature: '', online: false };
@@ -177,7 +265,60 @@ export default {
       const p = getFriendProfile(senderId);
       return p.remark || p.username;
     };
+    const showGroupDetailModal = ref(false);
+    const showAddMemberModal = ref(false);
+    const selectedMembersToInvite = ref([]);
 
+    const availableFriendsToInvite = computed(() => {
+      if (!props.currentChat || props.currentChat.type !== 'group') return [];
+      const currentMembers = getGroupMembers(props.currentChat.id);
+      return Array.from(imClient.friends.value).filter(f => !currentMembers.includes(f));
+    });
+
+    const toggleInviteMember = (friendId) => {
+      const idx = selectedMembersToInvite.value.indexOf(friendId);
+      if (idx === -1) {
+        selectedMembersToInvite.value.push(friendId);
+      } else {
+        selectedMembersToInvite.value.splice(idx, 1);
+      }
+    };
+
+    const openAddMemberModal = () => {
+      selectedMembersToInvite.value = [];
+      showAddMemberModal.value = true;
+    };
+
+    const confirmAddMembers = async () => {
+      if (!props.currentChat || props.currentChat.type !== 'group' || selectedMembersToInvite.value.length === 0) return;
+      const ok = await imClient.addMembersToGroup(props.currentChat.id, selectedMembersToInvite.value);
+      if (ok) {
+        showAddMemberModal.value = false;
+        selectedMembersToInvite.value = [];
+        imClient.fetchGroupDetail(props.currentChat.id);
+      }
+    };
+
+    const handleLeaveGroup = async () => {
+      if (!props.currentChat || props.currentChat.type !== 'group') return;
+      if (confirm('确定要退出该群聊吗？')) {
+        const ok = await imClient.leaveGroup(props.currentChat.id);
+        if (ok) {
+          showGroupDetailModal.value = false;
+        }
+      }
+    };
+
+    const isSystemNotice = (msg) => {
+      if (!msg) return false;
+      const sender = msg.fromUserId || msg.senderId;
+      const text = msg.message || msg.content || '';
+      return sender === 'system' || msg.msgType === 99 || text.includes('邀请了') || text.includes('退出了') || text.includes('创建了群聊');
+    };
+
+    const getNoticeText = (msg) => {
+      return msg.message || msg.content || '';
+    };
     // Actions
     const sendTextMessage = () => {
       const text = inputText.value.trim();
@@ -275,7 +416,17 @@ export default {
       sendEmoji,
       startRecording,
       stopRecording,
-      playVoice
+      playVoice,
+      showGroupDetailModal,
+      showAddMemberModal,
+      selectedMembersToInvite,
+      availableFriendsToInvite,
+      toggleInviteMember,
+      openAddMemberModal,
+      confirmAddMembers,
+      handleLeaveGroup,
+      isSystemNotice,
+      getNoticeText
     };
   }
 };
@@ -635,5 +786,122 @@ export default {
 @keyframes pulse {
   from { opacity: 1; }
   to { opacity: 0.5; }
+}
+
+.btn-group-detail-header {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-sidebar-secondary);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  margin-left: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-group-detail-header:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.system-notice-row {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+}
+
+.system-notice-pill {
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  backdrop-filter: blur(4px);
+}
+
+.group-detail-card {
+  width: 90%;
+  max-width: 460px;
+}
+
+.group-members-section {
+  margin-bottom: 20px;
+}
+
+.section-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-sidebar-primary);
+  margin-bottom: 12px;
+}
+
+.btn-add-member {
+  background: rgba(99, 102, 241, 0.2);
+  border: 1px solid rgba(99, 102, 241, 0.4);
+  color: #818cf8;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.members-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.member-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+}
+
+.member-avatar {
+  font-size: 24px;
+}
+
+.member-name {
+  font-size: 11px;
+  color: var(--text-sidebar-secondary);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 60px;
+}
+
+.group-actions-section {
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.btn-leave-group {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
+  width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-leave-group:hover {
+  background: rgba(239, 68, 68, 0.25);
 }
 </style>

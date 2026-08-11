@@ -3,6 +3,7 @@ package org.ginger.im.client.network
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.io.InputStream
 import java.io.OutputStreamWriter
+import java.io.PrintWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -17,6 +18,7 @@ import java.util.concurrent.Executors
  */
 object ApiClient {
 
+    private const val USE_MOCK = false
     private val executor = Executors.newCachedThreadPool()
     private val mapper = jacksonObjectMapper()
 
@@ -256,22 +258,114 @@ object ApiClient {
     /**
      * 10. 创建分布式群组
      */
+    /**
+     * 10. 创建商业级分布式群组 (微信 1:1)
+     */
+    fun createGroup(
+        baseUrl: String,
+        ownerId: String,
+        groupName: String,
+        members: List<String>,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        createGroup(baseUrl, "", groupName, ownerId, members, callback)
+    }
+
     fun createGroup(
         baseUrl: String,
         groupId: String,
+        groupName: String,
+        ownerId: String,
         members: List<String>,
         callback: ApiCallback<Map<String, Any>>
     ) {
         executor.submit {
             try {
-                val urlStr = "$baseUrl/api/business/group/create?groupId=${encode(groupId)}"
-                val bodyJson = mapper.writeValueAsString(members)
+                val urlStr = "$baseUrl/api/business/group/create"
+                val payloadMap = mapOf(
+                    "groupId" to groupId,
+                    "ownerId" to ownerId,
+                    "groupName" to groupName,
+                    "initialMembers" to members
+                )
+                val bodyJson = mapper.writeValueAsString(payloadMap)
                 val json = doPostJson(urlStr, bodyJson)
                 @Suppress("UNCHECKED_CAST")
                 val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
                 callback.onSuccess(map)
             } catch (e: Exception) {
                 callback.onError("Create group error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 批量拉好友入群
+     */
+    fun addGroupMembers(
+        baseUrl: String,
+        groupId: String,
+        operatorId: String,
+        memberIds: List<String>,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/group/add-members?groupId=${encode(groupId)}&operatorId=${encode(operatorId)}"
+                val bodyJson = mapper.writeValueAsString(memberIds)
+                val json = doPostJson(urlStr, bodyJson)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Add group members error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 修改群聊名称
+     */
+    fun updateGroupName(
+        baseUrl: String,
+        groupId: String,
+        operatorId: String,
+        groupName: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/group/update-name"
+                val params = "groupId=${encode(groupId)}&operatorId=${encode(operatorId)}&groupName=${encode(groupName)}"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Update group name error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 退出或解散群聊
+     */
+    fun leaveGroup(
+        baseUrl: String,
+        groupId: String,
+        userId: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/group/leave"
+                val params = "groupId=${encode(groupId)}&userId=${encode(userId)}"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Leave group error: ${e.message}")
             }
         }
     }
@@ -349,6 +443,57 @@ object ApiClient {
     }
 
     /**
+     * 获取指定用户信息
+     */
+    fun getUserInfo(
+        baseUrl: String,
+        userId: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/user/info?userId=${encode(userId)}"
+                val json = doGet(urlStr)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Get user info error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 更新个人资料 (昵称、头像、签名、性别)
+     */
+    fun updateUserProfile(
+        baseUrl: String,
+        userId: String,
+        nickname: String,
+        avatar: String,
+        signature: String,
+        gender: Int,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/user/update-profile"
+                val params = "userId=${encode(userId)}&nickname=${encode(nickname)}&avatar=${encode(avatar)}&signature=${encode(signature)}&gender=$gender"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                if (map["success"] == true) {
+                    callback.onSuccess(map)
+                } else {
+                    callback.onError(map["message"]?.toString() ?: "Update profile failed")
+                }
+            } catch (e: Exception) {
+                callback.onError("Update profile error: ${e.message}")
+            }
+        }
+    }
+
+    /**
      * 14. 移出/踢出群成员
      */
     fun kickGroupMember(
@@ -404,24 +549,15 @@ object ApiClient {
     }
 
     /**
-     * 16. 获取特定用户昵称/用户名信息
+     * 重载支持 File 文件直接上传
      */
-    fun getUserInfo(
+    fun uploadMediaFile(
         baseUrl: String,
-        userId: String,
+        file: java.io.File,
         callback: ApiCallback<Map<String, Any>>
     ) {
-        executor.submit {
-            try {
-                val urlStr = "$baseUrl/api/business/user/info?userId=${encode(userId)}"
-                val json = doGet(urlStr)
-                @Suppress("UNCHECKED_CAST")
-                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
-                callback.onSuccess(map)
-            } catch (e: Exception) {
-                callback.onError("Get user info error: ${e.message}")
-            }
-        }
+        val bytes = file.readBytes()
+        uploadMediaFile(baseUrl, bytes, file.name, "image/jpeg", callback)
     }
 
     private fun doGet(urlStr: String): String {
@@ -455,6 +591,50 @@ object ApiClient {
         return stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
     }
 
+    /**
+     * 17. 获取用户加入的群聊列表
+     */
+    fun getMyGroups(
+        baseUrl: String,
+        userId: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/group/my-groups?userId=${encode(userId)}"
+                val json = doGet(urlStr)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Get my groups error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 拉取当前用户可用的表情包与贴纸列表 (含全员通用包与专属授权包)
+     */
+    fun fetchMyStickers(
+        baseUrl: String,
+        userId: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/sticker/my-packs?userId=${encode(userId)}"
+                val json = doGet(urlStr)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Fetch my stickers error: ${e.message}")
+            }
+        }
+    }
+
+
+
     private fun doPostJson(urlStr: String, jsonBody: String): String {
         val url = URL(urlStr)
         val conn = url.openConnection() as HttpURLConnection
@@ -462,7 +642,7 @@ object ApiClient {
         conn.connectTimeout = 5000
         conn.readTimeout = 5000
         conn.doOutput = true
-        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
 
         OutputStreamWriter(conn.outputStream, StandardCharsets.UTF_8).use { writer ->
             writer.write(jsonBody)
@@ -472,6 +652,212 @@ object ApiClient {
         val code = conn.responseCode
         val stream: InputStream = if (code in 200..299) conn.inputStream else conn.errorStream
         return stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+    }
+
+    /**
+     * 上传图片/拍照/文件到后端 MinIO 存储服务 REST 接口 (/api/business/file/upload)
+     */
+    fun uploadMediaFile(
+        baseUrl: String,
+        fileBytes: ByteArray,
+        fileName: String,
+        mimeType: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val boundary = "---AndroidUploadBoundary" + System.currentTimeMillis()
+                val url = URL("$baseUrl/api/business/file/upload")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 20000
+                conn.readTimeout = 20000
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+
+                val out = conn.outputStream
+                val writer = PrintWriter(OutputStreamWriter(out, StandardCharsets.UTF_8), true)
+
+                writer.append("--$boundary\r\n")
+                writer.append("Content-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\n")
+                writer.append("Content-Type: $mimeType\r\n\r\n")
+                writer.flush()
+
+                out.write(fileBytes)
+                out.flush()
+
+                writer.append("\r\n--$boundary--\r\n")
+                writer.flush()
+
+                val code = conn.responseCode
+                val stream: InputStream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val json = stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Upload media failed: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 转让群主
+     */
+    fun transferGroupOwner(
+        baseUrl: String,
+        groupId: String,
+        currentOwnerId: String,
+        newOwnerId: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/group/transfer-owner"
+                val params = "groupId=${encode(groupId)}&currentOwnerId=${encode(currentOwnerId)}&newOwnerId=${encode(newOwnerId)}"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                if (map["success"] == true) {
+                    callback.onSuccess(map)
+                } else {
+                    callback.onError(map["message"]?.toString() ?: "Transfer owner failed")
+                }
+            } catch (e: Exception) {
+                callback.onError("Transfer owner error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 切换全员禁言状态
+     */
+    fun toggleGroupMute(
+        baseUrl: String,
+        groupId: String,
+        operatorId: String,
+        isMuted: Int,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/group/toggle-mute"
+                val params = "groupId=${encode(groupId)}&operatorId=${encode(operatorId)}&isMuted=$isMuted"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                if (map["success"] == true) {
+                    callback.onSuccess(map)
+                } else {
+                    callback.onError(map["message"]?.toString() ?: "Toggle mute failed")
+                }
+            } catch (e: Exception) {
+                callback.onError("Toggle mute error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 工业级大厂标准：0ms 极速从 Redis ZSet 热数据缓存中拉取最近历史消息
+     */
+    fun fetchRecentHotMessages(
+        baseUrl: String,
+        chatType: Int,
+        userId: String,
+        targetId: String,
+        limit: Int = 50,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/message/recent-hot?chatType=$chatType&userId=${encode(userId)}&targetId=${encode(targetId)}&limit=$limit"
+                val json = doGet(urlStr)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Fetch recent hot messages error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 调用大模型生成 AI 群聊智能摘要
+     */
+    fun generateAiGroupSummary(
+        baseUrl: String,
+        groupId: String,
+        userId: String,
+        unreadCount: Int,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/ai/group-summary"
+                val params = "groupId=${encode(groupId)}&userId=${encode(userId)}&unreadCount=$unreadCount"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                if (map["success"] == true) {
+                    callback.onSuccess(map)
+                } else {
+                    callback.onError(map["message"]?.toString() ?: "Generate AI summary failed")
+                }
+            } catch (e: Exception) {
+                callback.onError("Generate AI summary error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 更新群组 AI 摘要触发门槛
+     */
+    fun updateAiSummaryThreshold(
+        baseUrl: String,
+        groupId: String,
+        operatorId: String,
+        threshold: Int,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/group/update-ai-threshold"
+                val params = "groupId=${encode(groupId)}&operatorId=${encode(operatorId)}&threshold=$threshold"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                if (map["success"] == true) {
+                    callback.onSuccess(map)
+                } else {
+                    callback.onError(map["message"]?.toString() ?: "Update threshold failed")
+                }
+            } catch (e: Exception) {
+                callback.onError("Update threshold error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 工业级长文本拼音/拆字/NLP 语义前置风控预检
+     */
+    fun auditTextRisk(
+        baseUrl: String,
+        text: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/risk/audit-text"
+                val params = "text=${encode(text)}"
+                val json = doPostForm(urlStr, params)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Risk audit error: ${e.message}")
+            }
+        }
     }
 
     private fun encode(str: String): String {

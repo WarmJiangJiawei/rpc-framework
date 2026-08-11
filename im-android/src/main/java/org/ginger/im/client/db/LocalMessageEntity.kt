@@ -24,6 +24,11 @@ data class LocalMessageEntity(
     val receiverId: String,
     val content: String,
     val chatType: Int = 0, // 0-单聊, 1-群聊
+    val msgType: Int = 0, // 0-文本, 1-图片, 2-语音, 3-视频, 8-引用, 9-撤回
+    val mediaUrl: String? = null,
+    val audioDuration: Int = 0,
+    val quoteMsgId: String? = null,
+    val quoteContent: String? = null,
     val isSentByMe: Boolean,
     val status: Int = 1, // 0-发送中, 1-已送达, 2-被拒收
     val timestamp: Long = System.currentTimeMillis()

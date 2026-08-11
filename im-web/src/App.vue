@@ -28,6 +28,7 @@
         <CreateGroupModal 
           v-if="showCreateGroupModal"
           @close="showCreateGroupModal = false"
+          @create="handleGroupCreated"
         />
 
         <!-- Edit Profile Modal (Centered globally at root viewport level) -->
@@ -260,6 +261,13 @@ export default {
       imClient.unregisterListener(imListener);
     });
 
+    const handleGroupCreated = (groupRes) => {
+      if (groupRes && (groupRes.groupId || groupRes.id)) {
+        const gId = groupRes.groupId || groupRes.id;
+        selectChat({ type: 'group', id: gId });
+      }
+    };
+
     return {
       isInitializing,
       isLoggedIn,
@@ -267,6 +275,7 @@ export default {
       currentChat,
       showCreateGroupModal,
       selectChat,
+      handleGroupCreated,
       toasts: toast.toasts,
       
       // Profile Exports

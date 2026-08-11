@@ -23,3 +23,22 @@ spring:
       host: 103.236.98.220
       port: 49996
       timeout: 2000ms
+
+# MinIO 工业级对象存储集成配置
+im:
+  minio:
+    endpoint: http://localhost:9000
+    access-key: minioadmin
+    secret-key: minioadmin
+    bucket-name: ginger-im
+    public-base-url: http://localhost:9000/ginger-im
+  ai:
+    llm:
+      api-url: https://api.deepseek.com/chat/completions # 支持 DeepSeek / Kimi / SiliconFlow / OpenAI API
+      api-key: sk-your-deepseek-key-here # 在此填写您的 API Key
+      model-name: deepseek-chat
+  risk:
+    nlp:
+      api-url: https://api.aliyun.com/nlp/sentiment # 可接入阿里云/腾讯云 NLP 文本风控 API
+      api-key: sk-your-nlp-key-here
+      threshold: 0.85 # 风险置信度门槛，超过 0.85 自动拦截

@@ -34,6 +34,7 @@
             android:orientation="vertical"
             android:gravity="end">
 
+            <!-- 纯文本/语音消息 TextView -->
             <TextView
                 android:id="@+id/tv_sent_content"
                 android:layout_width="wrap_content"
@@ -44,6 +45,15 @@
                 android:textSize="15sp"
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="10dp" />
+
+            <!-- 微信 1:1 图片/拍照消息 ImageView (160dp x 200dp 高清图片预览) -->
+            <ImageView
+                android:id="@+id/iv_sent_image"
+                android:layout_width="160dp"
+                android:layout_height="180dp"
+                android:scaleType="centerCrop"
+                android:adjustViewBounds="true"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tv_sent_status"

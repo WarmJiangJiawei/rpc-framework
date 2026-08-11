@@ -43,9 +43,30 @@ public class UserEntity {
     @Column(name = "status")
     private Integer status;
 
-    @Column(name = "create_time", insertable = false, updatable = false)
+    @Column(name = "signature", length = 255)
+    private String signature;
+
+    @Column(name = "gender")
+    private Integer gender; // 0-未知, 1-男, 2-女
+
+    @Column(name = "create_time")
     private LocalDateTime createTime;
 
-    @Column(name = "update_time", insertable = false, updatable = false)
+    @Column(name = "update_time")
     private LocalDateTime updateTime;
+
+    @PrePersist
+    public void prePersist() {
+        if (createTime == null) {
+            createTime = LocalDateTime.now();
+        }
+        if (updateTime == null) {
+            updateTime = LocalDateTime.now();
+        }
+    }
+
+    @PreUpdate
+    public void preUpdate() {
+        updateTime = LocalDateTime.now();
+    }
 }

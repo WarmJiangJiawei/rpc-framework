@@ -2,23 +2,23 @@
   <div class="modal-backdrop">
     <div class="modal">
       <header class="modal-header">
-        <h3>{{ t('modal_title') }}</h3>
+        <h3>发起群聊</h3>
         <button class="close-btn" @click="$emit('close')">×</button>
       </header>
       
       <div class="modal-body">
         <div class="form-group">
-          <label>{{ t('modal_group_name') }}</label>
+          <label>群聊名称</label>
           <input 
             type="text" 
             v-model="groupName" 
-            :placeholder="t('placeholder_group_name')"
-            @keyup.enter="handleCreate"
+            placeholder="群聊名称（选填，留空自动以成员昵称命名）"
+            @keydown.enter.prevent="handleCreate"
           >
         </div>
         
         <div class="form-group">
-          <label>{{ t('modal_members') }}</label>
+          <label>选择拉入的好友 (已选 {{ selectedMembers.length }} 人，至少选择 2 人)</label>
           <div class="members-select-list">
             <div 
               v-for="friend in Array.from(friends)" 
@@ -28,16 +28,19 @@
               @click="toggleMember(friend)"
             >
               <span class="chk"></span>
-              <span class="member-id">{{ friend }}</span>
+              <div class="friend-info">
+                <span class="friend-avatar">{{ getFriendAvatar(friend) }}</span>
+                <span class="member-id">{{ getFriendName(friend) }}</span>
+              </div>
             </div>
-            <div v-if="friends.size === 0" class="empty-select">{{ t('empty_select_friends') }}</div>
+            <div v-if="friends.size === 0" class="empty-select">暂无好友可拉入</div>
           </div>
         </div>
       </div>
       
       <footer class="modal-footer">
-        <button class="btn-cancel" @click="$emit('close')">{{ t('btn_cancel') }}</button>
-        <button class="btn-confirm" @click="handleCreate" :disabled="!groupName.trim()">{{ t('btn_confirm') }}</button>
+        <button class="btn-cancel" @click="$emit('close')">取消</button>
+        <button class="btn-confirm" @click="handleCreate" :disabled="selectedMembers.length < 2">立即建群</button>
       </footer>
     </div>
   </div>
@@ -47,13 +50,14 @@
 import { ref } from 'vue';
 import imClient from '../services/imClient';
 import { i18n } from '../services/i18n';
+import { toast } from '../services/toast';
 
 export default {
   name: 'CreateGroupModal',
   emits: ['close', 'create'],
   setup(props, { emit }) {
     const friends = imClient.friends;
-    const myUserId = imClient.myUserId;
+    const friendProfilesMap = imClient.friendProfilesMap;
 
     const groupName = ref('');
     const selectedMembers = ref([]);
@@ -67,15 +71,27 @@ export default {
       }
     };
 
-    const handleCreate = () => {
-      const name = groupName.value.trim();
-      if (!name) return;
+    const getFriendName = (friendId) => {
+      const profile = friendProfilesMap.value[friendId];
+      return (profile && profile.username) ? profile.username : friendId;
+    };
 
-      const groupId = 'Group_' + Math.floor(Math.random() * 1000000);
-      const members = [myUserId.value, ...selectedMembers.value];
+    const getFriendAvatar = (friendId) => {
+      const profile = friendProfilesMap.value[friendId];
+      return (profile && profile.avatar) ? profile.avatar : '👤';
+    };
 
-      imClient.createGroup(groupId, name, members);
-      emit('close');
+    const handleCreate = async () => {
+      if (selectedMembers.value.length < 2) {
+        toast.error('发起群聊至少需要选择 2 位好友 (含群主共 3 人以上)');
+        return;
+      }
+
+      const groupRes = await imClient.createGroup(groupName.value.trim(), selectedMembers.value);
+      if (groupRes) {
+        emit('create', groupRes);
+        emit('close');
+      }
     };
 
     return {
@@ -84,6 +100,8 @@ export default {
       groupName,
       selectedMembers,
       toggleMember,
+      getFriendName,
+      getFriendAvatar,
       handleCreate
     };
   }
@@ -185,6 +203,16 @@ export default {
   flex-direction: column;
   gap: 2px;
   background: rgba(15, 23, 42, 0.4);
+}
+
+.friend-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.friend-avatar {
+  font-size: 16px;
 }
 
 .select-item {

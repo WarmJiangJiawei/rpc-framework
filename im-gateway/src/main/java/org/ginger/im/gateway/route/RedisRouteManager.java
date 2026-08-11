@@ -2,6 +2,7 @@ package org.ginger.im.gateway.route;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.api.StatefulRedisConnection;
 import io.lettuce.core.pubsub.RedisPubSubListener;
 import io.lettuce.core.pubsub.StatefulRedisPubSubConnection;
 import io.netty.channel.Channel;
@@ -11,10 +12,11 @@ import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.ginger.im.gateway.codec.ImProtocolMessage;
 import org.ginger.im.gateway.session.LocalSessionManager;
+import org.ginger.im.risk.engine.GroovyEngineManager;
 
 /**
- * Redis Pub/Sub 网关集群路由分发管理器
- * 支持多网关节点集群部署下，消息的跨节点路由检索与精准派发
+ * Redis Pub/Sub 网关集群路由分发与状态校验管理器
+ * 支持多网关节点集群部署下，消息的跨节点路由检索、强踢切断、在线凭证校验与 Groovy 脚本热下发
  *
  * @author ginger
  */
@@ -23,6 +25,7 @@ public class RedisRouteManager {
 
     private static final RedisRouteManager INSTANCE = new RedisRouteManager();
     private static final String ROUTE_CHANNEL = "im:routing";
+    private static final String GROOVY_RELOAD_CHANNEL = "im:groovy:reload";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private RedisClient redisClient;
@@ -36,23 +39,59 @@ public class RedisRouteManager {
     }
 
     /**
-     * 初始化 Redis 连接并订阅路由频道
+     * 初始化 Redis 连接并订阅路由频道与 Groovy 热重载频道
      */
     public synchronized void init() {
         if (redisClient != null) return;
 
+        String redisHost = System.getProperty("spring.data.redis.host", "103.236.98.220");
+        int redisPort = Integer.parseInt(System.getProperty("spring.data.redis.port", "49996"));
+        String redisPassword = System.getProperty("spring.data.redis.password", "");
+
+        try (java.io.InputStream in = RedisRouteManager.class.getResourceAsStream("/application.yml")) {
+            if (in != null) {
+                java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    line = line.trim();
+                    if (line.startsWith("host:")) {
+                        redisHost = line.substring("host:".length()).trim();
+                    } else if (line.startsWith("port:") && !line.startsWith("port: 8080") && !line.startsWith("port: 52025")) {
+                        try {
+                            int p = Integer.parseInt(line.substring("port:".length()).trim());
+                            if (p != 8080 && p != 52025 && p != 52026) {
+                                redisPort = p;
+                            }
+                        } catch (Exception ignored) {}
+                    } else if (line.startsWith("password:")) {
+                        String pwd = line.substring("password:".length()).trim().replace("\"", "").replace("'", "");
+                        if (!pwd.isEmpty()) redisPassword = pwd;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Failed to read application.yml for Redis config: {}", e.getMessage());
+        }
+
+        String redisUriStr = (redisPassword != null && !redisPassword.trim().isEmpty())
+                ? String.format("redis://%s@%s:%d", redisPassword.trim(), redisHost, redisPort)
+                : String.format("redis://%s:%d", redisHost, redisPort);
+
+        log.info("[RouteManager] Connecting to Redis at {}:{} ...", redisHost, redisPort);
+
         try {
-            // 默认连接本地 Redis 端口 6379
-            redisClient = RedisClient.create("redis://localhost:6379");
+            redisClient = RedisClient.create(redisUriStr);
             pubConnection = redisClient.connectPubSub();
             subConnection = redisClient.connectPubSub();
 
-            // 监听订阅频道收到的路由广播事件
+            // 监听订阅频道收到的路由广播事件与 Groovy 热更新事件
             subConnection.addListener(new RedisPubSubListener<String, String>() {
                 @Override
                 public void message(String channel, String message) {
                     if (ROUTE_CHANNEL.equals(channel)) {
                         handleRouteMessage(message);
+                    } else if (GROOVY_RELOAD_CHANNEL.equals(channel)) {
+                        handleGroovyReloadMessage(message);
                     }
                 }
 
@@ -60,7 +99,7 @@ public class RedisRouteManager {
                 public void message(String pattern, String channel, String message) {}
                 @Override
                 public void subscribed(String channel, long count) {
-                    log.info("[RouteManager] Subscribed to Redis route channel: {}", channel);
+                    log.info("[RouteManager] Subscribed to Redis channel: {}", channel);
                 }
                 @Override
                 public void psubscribed(String pattern, long count) {}
@@ -71,12 +110,28 @@ public class RedisRouteManager {
             });
 
             // 异步触发订阅动作
-            subConnection.async().subscribe(ROUTE_CHANNEL);
-            log.info("[RouteManager] Redis Route Manager successfully initialized.");
+            subConnection.async().subscribe(ROUTE_CHANNEL, GROOVY_RELOAD_CHANNEL);
+            log.info("[RouteManager] Redis Route Manager & Groovy Hot Reload Listener successfully initialized on {}:{}.", redisHost, redisPort);
         } catch (Exception e) {
-            log.warn("[RouteManager] Failed to connect to Redis. Cluster routing is disabled, running in standalone mode. Error: {}", e.getMessage());
-            // 资源清理，防止残留半连接
+            log.warn("[RouteManager] Failed to connect to Redis on {}:{}. Running in standalone mode. Error: {}", redisHost, redisPort, e.getMessage());
             shutdown();
+        }
+    }
+
+    /**
+     * 实时校验 Redis 中是否存在该用户的真实在线凭证
+     */
+    public boolean isUserOnlineInRedis(String userId) {
+        if (redisClient == null || userId == null || userId.isEmpty()) return true;
+        try (StatefulRedisConnection<String, String> connection = redisClient.connect()) {
+            String onlineVal = connection.sync().get("im:user:online:" + userId);
+            if (onlineVal != null) return true;
+
+            String tokenVal = connection.sync().get("im:token:user:" + userId);
+            return tokenVal != null;
+        } catch (Exception e) {
+            log.warn("[RouteManager] Failed to check online status in Redis: {}", e.getMessage());
+            return true;
         }
     }
 
@@ -98,7 +153,6 @@ public class RedisRouteManager {
                     msg.getPayload()
             );
             String json = MAPPER.writeValueAsString(routeMessage);
-            // 发布到 Redis 主题中
             pubConnection.async().publish(ROUTE_CHANNEL, json);
             log.debug("[RouteManager] Published route event for target user [{}] to cluster.", targetUserId);
         } catch (Exception e) {
@@ -107,19 +161,17 @@ public class RedisRouteManager {
     }
 
     /**
-     * 接收并处理路由派发消息
+     * 接收并处理路由派发消息（含强踢关断逻辑）
      */
     private void handleRouteMessage(String json) {
         try {
             RouteMessage route = MAPPER.readValue(json, RouteMessage.class);
             String targetUserId = route.getTargetUserId();
 
-            // 1. 检查目标用户是否在此网关节点上建立了连接
             LocalSessionManager sessionManager = LocalSessionManager.getInstance();
             if (sessionManager.isOnlineLocally(targetUserId)) {
                 Channel channel = sessionManager.getChannel(targetUserId);
                 if (channel != null && channel.isActive()) {
-                    // 2. 组装并派发二进制 TCP 数据帧给客户端
                     ImProtocolMessage msg = ImProtocolMessage.builder()
                             .magicNumber(route.getMagicNumber())
                             .version(route.getVersion())
@@ -129,11 +181,42 @@ public class RedisRouteManager {
                             .build();
 
                     channel.writeAndFlush(msg);
-                    log.info("[RouteManager] Dispatched routed message down-to local channel for user: {}", targetUserId);
+                    
+                    if (route.getCommand() == (byte) 0x09 || route.getCommand() == (byte) 0x98) {
+                        log.info("[RouteManager] Kick command (0x{}) executed for user [{}]. Force closing Netty channel immediately!", Integer.toHexString(route.getCommand() & 0xFF), targetUserId);
+                        channel.close();
+                        sessionManager.unregisterSession(targetUserId);
+                    } else {
+                        log.info("[RouteManager] Dispatched routed message down to local channel for user: {}", targetUserId);
+                    }
                 }
             }
         } catch (Exception e) {
             log.error("[RouteManager] Failed to parse and route consumed event", e);
+        }
+    }
+
+    /**
+     * 接收并在线热重载或停用卸载 Groovy 动态风控规则脚本
+     */
+    private void handleGroovyReloadMessage(String json) {
+        try {
+            com.fasterxml.jackson.databind.JsonNode node = MAPPER.readTree(json);
+            if (node.has("ruleKey")) {
+                String ruleKey = node.get("ruleKey").asText();
+                if (node.has("action") && "remove".equals(node.get("action").asText())) {
+                    GroovyEngineManager.getInstance().removeRule(ruleKey);
+                    log.info("[RouteManager] Netty Gateway removed Groovy rule [{}] via Redis Pub/Sub", ruleKey);
+                    return;
+                }
+                if (node.has("scriptContent")) {
+                    String scriptContent = node.get("scriptContent").asText();
+                    boolean ok = GroovyEngineManager.getInstance().reloadRule(ruleKey, scriptContent);
+                    log.info("[RouteManager] Netty Gateway hot-reloaded Groovy rule [{}] via Redis Pub/Sub: success={}", ruleKey, ok);
+                }
+            }
+        } catch (Exception e) {
+            log.error("[RouteManager] Failed to parse Groovy reload message", e);
         }
     }
 
@@ -163,6 +246,7 @@ public class RedisRouteManager {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
     public static class RouteMessage {
         private String targetUserId;
         private int magicNumber;

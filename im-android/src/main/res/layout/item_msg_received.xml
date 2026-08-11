@@ -32,6 +32,15 @@
             android:paddingHorizontal="16dp"
             android:paddingVertical="11dp" />
 
+        <!-- 微信 1:1 接收方图片/拍照消息 ImageView -->
+        <ImageView
+            android:id="@+id/iv_received_image"
+            android:layout_width="160dp"
+            android:layout_height="180dp"
+            android:scaleType="centerCrop"
+            android:adjustViewBounds="true"
+            android:visibility="gone" />
+
     </LinearLayout>
 
 </RelativeLayout>

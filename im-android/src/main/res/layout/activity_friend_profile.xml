@@ -86,7 +86,7 @@
                     android:id="@+id/tv_profile_user_id"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="微信号: user_02"
+                    android:text="账号: user_02"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp"
                     android:layout_marginBottom="4dp" />
@@ -99,6 +99,35 @@
                     android:textColor="@color/text_muted"
                     android:textSize="12sp" />
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- 个人二维码入口卡片 -->
+        <LinearLayout
+            android:id="@+id/row_user_qrcode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card_rounded"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="24dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="个人二维码名片"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🏁 二维码 ›"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- 3. 操作按钮组: 发消息 & 删除好友 -->

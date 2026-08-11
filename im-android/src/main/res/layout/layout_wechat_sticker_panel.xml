@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="260dp"
+    android:orientation="vertical"
+    android:background="#F7F7F7"
+    android:elevation="8dp">
+
+    <!-- 顶部分割线 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E5E5E5" />
+
+    <!-- 微信 1:1 表情图片格栅区域 -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:padding="12dp">
+
+        <GridView
+            android:id="@+id/gv_wechat_emojis"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:numColumns="7"
+            android:verticalSpacing="12dp"
+            android:horizontalSpacing="8dp"
+            android:stretchMode="columnWidth"
+            android:gravity="center" />
+
+        <GridView
+            android:id="@+id/gv_custom_stickers"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:numColumns="4"
+            android:verticalSpacing="12dp"
+            android:horizontalSpacing="12dp"
+            android:stretchMode="columnWidth"
+            android:gravity="center"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- 微信 1:1 底部表情 Tab 分组切换栏与退格键 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:background="#EDEDED"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="12dp">
+
+        <!-- Tab 1: 微信系统 Emoji (😊) -->
+        <TextView
+            android:id="@+id/tab_emoji_system"
+            android:layout_width="44dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="😊"
+            android:textSize="20sp"
+            android:background="#F7F7F7"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <!-- Tab 2: 通用表情包 (🐶) -->
+        <TextView
+            android:id="@+id/tab_sticker_global"
+            android:layout_width="44dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="🐶"
+            android:textSize="20sp"
+            android:background="#EDEDED"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginStart="4dp" />
+
+        <!-- Tab 3: VIP 专属表情包 (👑) -->
+        <TextView
+            android:id="@+id/tab_sticker_vip"
+            android:layout_width="44dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="👑"
+            android:textSize="20sp"
+            android:background="#EDEDED"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginStart="4dp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <!-- 微信 1:1 删除退格键按钮 (⌫) -->
+        <TextView
+            android:id="@+id/btn_emoji_backspace"
+            android:layout_width="44dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="⌫"
+            android:textSize="20sp"
+            android:textColor="#191919"
+            android:background="#F7F7F7"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <!-- 微信绿快速发送 -->
+        <TextView
+            android:id="@+id/btn_emoji_send"
+            android:layout_width="56dp"
+            android:layout_height="34dp"
+            android:gravity="center"
+            android:text="发送"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_wechat_send_btn"
+            android:layout_marginStart="6dp"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
+
+</LinearLayout>

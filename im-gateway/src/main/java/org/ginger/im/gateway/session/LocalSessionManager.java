@@ -55,6 +55,39 @@ public class LocalSessionManager {
     }
 
     /**
+     * 管理员/合规系统强行踢用户下线 (发送 CMD 0x98 强制下线协议帧)
+     */
+    public boolean kickUserLocally(String userId, String reason) {
+        if (userId == null) return false;
+        Channel channel = sessionMap.get(userId);
+        if (channel != null && channel.isActive()) {
+            try {
+                String cleanReason = (reason != null && !reason.trim().isEmpty()) ? reason.trim() : "违反企业合规协议";
+                String kickJson = "{\"type\":\"KICK_OUT\",\"reason\":\"" + cleanReason + "\"}";
+                byte[] payloadBytes = kickJson.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                
+                org.ginger.im.gateway.codec.ImProtocolMessage kickMsg = org.ginger.im.gateway.codec.ImProtocolMessage.builder()
+                        .magicNumber(0xCAFEBABE)
+                        .version((byte) 1)
+                        .command((byte) 0x98) // 0x98 代表管理员强制下线指令包
+                        .length(payloadBytes.length)
+                        .payload(payloadBytes)
+                        .build();
+
+                channel.writeAndFlush(kickMsg).addListener(future -> {
+                    channel.close();
+                });
+                log.warn("[SessionManager] FORCED KICKOUT: User [{}] kicked out! Reason: {}", userId, cleanReason);
+                unregisterSession(userId);
+                return true;
+            } catch (Exception e) {
+                log.error("[SessionManager] Error kicking user: {}", userId, e);
+            }
+        }
+        return false;
+    }
+
+    /**
      * 基于 Channel 反向查找并注销用户会话（用于连接异常断开时的清理）
      */
     public void unregisterSession(Channel channel) {

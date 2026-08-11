@@ -18,10 +18,17 @@ public interface GroupMemberRepository extends JpaRepository<GroupMemberEntity, 
 
     List<GroupMemberEntity> findByGroupId(String groupId);
 
+    List<GroupMemberEntity> findByUserId(String userId);
+
+    long countByGroupId(String groupId);
+
     Optional<GroupMemberEntity> findByGroupIdAndUserId(String groupId, String userId);
 
     boolean existsByGroupIdAndUserId(String groupId, String userId);
 
     @Transactional
     void deleteByGroupIdAndUserId(String groupId, String userId);
+
+    @Transactional
+    void deleteByGroupId(String groupId);
 }

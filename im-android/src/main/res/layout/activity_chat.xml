@@ -3,41 +3,42 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/bg_main">
+    android:background="#EDEDED">
 
-    <!-- 1. 顶部 Header 工具栏 (无重叠，微信 1:1 风格) -->
+    <!-- 1. 微信 1:1 标志性 Header 顶部导航栏 -->
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/card_bg"
-        android:elevation="4dp"
+        android:layout_height="52dp"
+        android:background="#EDEDED"
         android:paddingHorizontal="12dp">
 
-        <!-- 左侧返回按钮 -->
+        <!-- 左侧微信 1:1 返回按钮 -->
         <TextView
             android:id="@+id/btn_back_chat"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:text="← 返回"
-            android:textColor="@color/primary_blue"
-            android:textSize="15sp"
+            android:text="‹ 返回"
+            android:textColor="#191919"
+            android:textSize="18sp"
             android:textStyle="bold"
-            android:padding="8dp" />
+            android:padding="6dp" />
 
-        <!-- 右侧微信 1:1 好友资料/详情入口 (👤 图标) -->
+        <!-- 右侧微信 1:1 三点菜单图标 (···) -->
         <TextView
             android:id="@+id/btn_chat_detail"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
-            android:text="👤"
+            android:text="•••"
+            android:textColor="#191919"
             android:textSize="20sp"
-            android:padding="8dp" />
+            android:textStyle="bold"
+            android:padding="6dp" />
 
-        <!-- 中间标题与连接状态 (设置 toEndOf 与 toStartOf 约束，单行省略号防止任何字符重叠) -->
+        <!-- 中间聊天标题与连接状态 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -53,7 +54,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="聊天房间"
-                android:textColor="@color/text_primary"
+                android:textColor="#191919"
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:singleLine="true"
@@ -63,13 +64,52 @@
                 android:id="@+id/tv_chat_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="● 已连接"
-                android:textColor="@color/online_green"
+                android:text="● 在线"
+                android:textColor="#07C160"
                 android:textSize="11sp"
                 android:singleLine="true" />
         </LinearLayout>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#DCDCDC"
+            android:layout_alignParentBottom="true" />
     </RelativeLayout>
+
+    <!-- 1.5 微信 1:1 悬浮 AI 摘要胶囊提示条 -->
+    <LinearLayout
+        android:id="@+id/layout_ai_capsule"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:background="#1E1E2E"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:paddingHorizontal="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tv_ai_capsule_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="🤖 积压了 68 条未读消息，点击生成 AI 群聊摘要"
+            android:textColor="#00F0FF"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="生成摘要 ›"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:background="#07C160"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="3dp" />
+    </LinearLayout>
 
     <!-- 2. 消息气泡 RecyclerView -->
     <androidx.recyclerview.widget.RecyclerView
@@ -80,36 +120,141 @@
         android:padding="12dp"
         android:clipToPadding="false" />
 
-    <!-- 3. 底部输入框与发送按钮 -->
+    <!-- 消息引用提示悬浮条 -->
     <LinearLayout
+        android:id="@+id/layout_quote_preview"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:background="@color/card_bg"
+        android:layout_height="wrap_content"
+        android:background="#EFEFEF"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="12dp">
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp"
+        android:visibility="gone">
 
-        <EditText
-            android:id="@+id/et_input"
+        <TextView
+            android:id="@+id/tv_quote_preview_text"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/bg_input_box"
-            android:hint="@string/hint_message"
-            android:textColorHint="@color/text_muted"
-            android:textColor="@color/text_primary"
-            android:paddingHorizontal="12dp"
-            android:textSize="14sp" />
+            android:text="引用: XXX"
+            android:textColor="#555555"
+            android:textSize="12sp"
+            android:singleLine="true"
+            android:ellipsize="end" />
 
-        <Button
-            android:id="@+id/btn_send_msg"
+        <TextView
+            android:id="@+id/btn_cancel_quote"
             android:layout_width="wrap_content"
-            android:layout_height="44dp"
+            android:layout_height="wrap_content"
+            android:text="✕"
+            android:textColor="#888888"
+            android:textSize="14sp"
+            android:padding="4dp" />
+    </LinearLayout>
+
+    <!-- 3. 微信 1:1 原生精致底栏 (54dp 浅灰背景 #F7F7F7 + 上边框线 #DCDCDC) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:background="#F7F7F7"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="8dp">
+
+        <!-- 🎙️ / ⌨️ 微信 1:1 语音键盘切换小图标 (36dp) -->
+        <TextView
+            android:id="@+id/btn_voice_toggle"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="🎙️"
+            android:textSize="22sp"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <!-- 中间容器：动态切换 [纯白圆角输入框] 与 [微信白色按住说话按钮] -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="6dp">
+
+            <!-- 消息输入框 (纯白背景，38dp 高度) -->
+            <EditText
+                android:id="@+id/et_input"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_input_box"
+                android:hint="@string/hint_message"
+                android:textColorHint="#999999"
+                android:textColor="#191919"
+                android:paddingHorizontal="10dp"
+                android:textSize="14sp"
+                android:singleLine="true" />
+
+            <!-- 微信 1:1 按住说话大按钮 (纯白，38dp) -->
+            <Button
+                android:id="@+id/btn_press_to_speak"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:text="按住 说话"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#191919"
+                android:backgroundTint="#FFFFFF"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- 😊 表情图标按钮 (36dp) -->
+        <TextView
+            android:id="@+id/btn_sticker_picker"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="😊"
+            android:textSize="22sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginEnd="4dp" />
+
+        <!-- ➕ 微信 1:1 更多功能按钮 (36dp) -->
+        <TextView
+            android:id="@+id/btn_more_panel"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="➕"
+            android:textSize="22sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginEnd="6dp" />
+
+        <!-- 右侧微信绿发送按钮 -->
+        <TextView
+            android:id="@+id/btn_send_msg"
+            android:layout_width="54dp"
+            android:layout_height="34dp"
+            android:gravity="center"
             android:text="发送"
             android:textSize="14sp"
             android:textStyle="bold"
-            android:backgroundTint="@color/primary_blue"
-            android:layout_marginStart="8dp" />
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_wechat_send_btn"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
+
+    <!-- 4. 微信 1:1 底部表情贴纸选择器面板 (默认隐藏，点击 😊 展开) -->
+    <include
+        android:id="@+id/panel_sticker_container"
+        layout="@layout/layout_wechat_sticker_panel"
+        android:visibility="gone" />
+
+    <!-- 5. 微信 1:1 底部更多功能选择器面板 (相册/拍照/文件/位置，默认隐藏，点击 ➕ 展开) -->
+    <include
+        android:id="@+id/panel_more_container"
+        layout="@layout/layout_wechat_more_panel"
+        android:visibility="gone" />
 
 </LinearLayout>

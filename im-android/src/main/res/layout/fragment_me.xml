@@ -9,13 +9,16 @@
 
     <!-- 1. 个人资料卡片 -->
     <LinearLayout
+        android:id="@+id/card_me_profile"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_card_rounded"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:padding="20dp"
-        android:layout_marginBottom="24dp">
+        android:layout_marginBottom="24dp"
+        android:clickable="true"
+        android:focusable="true">
 
         <!-- 矢量头像背景 -->
         <FrameLayout
@@ -53,7 +56,7 @@
                 android:id="@+id/tv_me_user_id"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="微信号: user_android_01"
+                android:text="账号: user_android_01"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -66,7 +69,7 @@
             android:textSize="16sp" />
     </LinearLayout>
 
-    <!-- 2. 系统安全与连接状态卡片 -->
+    <!-- 2. 系统设置、日夜外观主题与连接状态卡片 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -92,8 +95,40 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
-                android:text="● 已连接 (TCP 52025)"
+                android:text="● 在线"
                 android:textColor="@color/online_green"
+                android:textSize="13sp" />
+        </RelativeLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/card_border"
+            android:layout_marginVertical="8dp" />
+
+        <!-- 动态日夜外观主题选项 -->
+        <RelativeLayout
+            android:id="@+id/btn_theme_setting"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingVertical="8dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="外观主题 (模式切换)"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tv_me_theme_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:text="🌓 跟随系统"
+                android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
         </RelativeLayout>
 

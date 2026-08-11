@@ -4,9 +4,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.ginger.im.common.util.PasswordUtils;
 import org.ginger.im.storage.entity.FriendApplyEntity;
 import org.ginger.im.storage.entity.FriendEntity;
+import org.ginger.im.storage.entity.GroupEntity;
+import org.ginger.im.storage.entity.GroupMemberEntity;
 import org.ginger.im.storage.entity.UserEntity;
 import org.ginger.im.storage.repository.FriendApplyRepository;
 import org.ginger.im.storage.repository.FriendRepository;
+import org.ginger.im.storage.repository.GroupMemberRepository;
+import org.ginger.im.storage.repository.GroupRepository;
 import org.ginger.im.storage.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -34,6 +38,12 @@ public class UserController {
 
     @Autowired
     private FriendApplyRepository friendApplyRepository;
+
+    @Autowired
+    private GroupRepository groupRepository;
+
+    @Autowired
+    private GroupMemberRepository groupMemberRepository;
 
     @Autowired(required = false)
     private StringRedisTemplate stringRedisTemplate;
@@ -138,9 +148,39 @@ public class UserController {
             String token = UUID.randomUUID().toString().replace("-", "");
             if (stringRedisTemplate != null) {
                 stringRedisTemplate.opsForValue().set(TOKEN_PREFIX + token, userId, 24, TimeUnit.HOURS);
+                stringRedisTemplate.opsForValue().set("im:user:online:" + userId, "1", 24, TimeUnit.HOURS);
+                stringRedisTemplate.opsForValue().set("im:token:user:" + userId, token, 24, TimeUnit.HOURS);
             }
 
             String targetGateway = selectGateway();
+
+            // 查询用户加入的群聊列表并返回
+            List<Map<String, Object>> groups = new ArrayList<>();
+            try {
+                List<GroupMemberEntity> memberships = groupMemberRepository.findByUserId(userId);
+                for (GroupMemberEntity m : memberships) {
+                    Optional<GroupEntity> gOpt = groupRepository.findByGroupId(m.getGroupId());
+                    if (gOpt.isPresent()) {
+                        GroupEntity g = gOpt.get();
+                        Map<String, Object> gMap = new HashMap<>();
+                        gMap.put("groupId", g.getGroupId());
+                        gMap.put("groupName", g.getGroupName());
+                        gMap.put("avatar", g.getAvatar() != null ? g.getAvatar() : "https://api.dicebear.com/7.x/identicon/svg?seed=" + g.getGroupId());
+                        gMap.put("ownerId", g.getOwnerId());
+                        gMap.put("announcement", g.getAnnouncement() != null ? g.getAnnouncement() : "暂无群公告");
+
+                        List<GroupMemberEntity> mEntities = groupMemberRepository.findByGroupId(g.getGroupId());
+                        List<String> memberIds = new ArrayList<>();
+                        for (GroupMemberEntity mem : mEntities) {
+                            memberIds.add(mem.getUserId());
+                        }
+                        gMap.put("memberIds", memberIds);
+                        groups.add(gMap);
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("登录时查询用户群组降级: {}", ex.getMessage());
+            }
 
             response.put("success", true);
             response.put("userId", userId);
@@ -148,6 +188,7 @@ public class UserController {
             response.put("avatar", userAvatar);
             response.put("token", token);
             response.put("gateway", targetGateway);
+            response.put("groups", groups);
             return response;
 
         } catch (Exception e) {
@@ -395,8 +436,23 @@ public class UserController {
         return response;
     }
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @jakarta.annotation.PostConstruct
+    public void ensureUserSchemaFields() {
+        try {
+            try {
+                jdbcTemplate.execute("ALTER TABLE `im_user` ADD COLUMN `signature` VARCHAR(255) DEFAULT NULL COMMENT '个性签名'");
+            } catch (Exception ex) {}
+            try {
+                jdbcTemplate.execute("ALTER TABLE `im_user` ADD COLUMN `gender` TINYINT DEFAULT 0 COMMENT '性别: 0-未知, 1-男, 2-女'");
+            } catch (Exception ex) {}
+        } catch (Exception e) {}
+    }
+
     /**
-     * 获取指定用户的真实用户名/昵称
+     * 获取指定用户的真实用户名/昵称/头像/签名
      */
     @GetMapping("/user/info")
     public Map<String, Object> getUserInfo(@RequestParam("userId") String userId) {
@@ -408,12 +464,76 @@ public class UserController {
             response.put("userId", u.getUserId());
             response.put("nickname", (u.getNickname() != null && !u.getNickname().trim().isEmpty()) ? u.getNickname() : u.getUserId());
             response.put("avatar", u.getAvatar() != null ? u.getAvatar() : "");
+            response.put("signature", u.getSignature() != null ? u.getSignature() : "");
+            response.put("gender", u.getGender() != null ? u.getGender() : 0);
         } else {
             response.put("success", true);
             response.put("userId", userId);
             response.put("nickname", userId);
+            response.put("avatar", "");
+            response.put("signature", "");
+            response.put("gender", 0);
         }
         return response;
+    }
+
+    /**
+     * 11. 更新个人信息 (昵称、头像、个性签名、性别)
+     */
+    @PostMapping("/user/update-profile")
+    public Map<String, Object> updateProfile(
+            @RequestParam("userId") String userId,
+            @RequestParam(value = "nickname", required = false) String nickname,
+            @RequestParam(value = "avatar", required = false) String avatar,
+            @RequestParam(value = "signature", required = false) String signature,
+            @RequestParam(value = "gender", required = false) Integer gender) {
+
+        Map<String, Object> response = new HashMap<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            response.put("success", false);
+            response.put("message", "用户账号不能为空");
+            return response;
+        }
+
+        try {
+            Optional<UserEntity> userOpt = userRepository.findByUserId(userId.trim());
+            if (userOpt.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "用户不存在");
+                return response;
+            }
+
+            UserEntity user = userOpt.get();
+            if (nickname != null && !nickname.trim().isEmpty()) {
+                user.setNickname(nickname.trim());
+            }
+            if (avatar != null && !avatar.trim().isEmpty()) {
+                user.setAvatar(avatar.trim());
+            }
+            if (signature != null) {
+                user.setSignature(signature.trim());
+            }
+            if (gender != null) {
+                user.setGender(gender);
+            }
+
+            userRepository.save(user);
+            log.info("用户 [{}] 更新个人资料成功：nickname=[{}], avatar=[{}]", userId, user.getNickname(), user.getAvatar());
+
+            response.put("success", true);
+            response.put("userId", user.getUserId());
+            response.put("nickname", user.getNickname());
+            response.put("avatar", user.getAvatar());
+            response.put("signature", user.getSignature() != null ? user.getSignature() : "");
+            response.put("gender", user.getGender() != null ? user.getGender() : 0);
+            response.put("message", "个人资料更新成功");
+            return response;
+        } catch (Exception e) {
+            log.error("更新个人资料失败: {}", e.getMessage(), e);
+            response.put("success", false);
+            response.put("message", "更新资料失败: " + e.getMessage());
+            return response;
+        }
     }
 
     /**

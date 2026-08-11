@@ -73,7 +73,12 @@ class IMClientService {
           this.groups.value = data.groups.map(g => ({
             id: g.groupId,
             name: g.groupName,
-            members: g.memberIds
+            groupId: g.groupId,
+            groupName: g.groupName,
+            avatar: g.avatar,
+            ownerId: g.ownerId,
+            announcement: g.announcement,
+            members: g.memberIds || (g.members || []).map(m => typeof m === 'object' ? m.userId : m)
           }));
         }
         if (data.unreadCounts) {
@@ -396,16 +401,142 @@ class IMClientService {
     }
   }
 
-  createGroup(groupId, groupName, memberIds) {
-    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
-    const request = {
-      command: 6, // CREATE_GROUP_REQUEST
-      groupId: groupId,
-      groupName: groupName,
-      memberIds: memberIds,
-      serializerCode: 1
-    };
-    this.socket.send(JSON.stringify(request));
+  async createGroup(groupName, memberIds = []) {
+    try {
+      const payload = {
+        ownerId: this.myUserId.value,
+        groupName: groupName || '',
+        initialMembers: memberIds
+      };
+      const res = await api.post('/api/business/group/create', payload);
+      const data = res.data;
+      if (data.success) {
+        const newGroup = {
+          id: data.groupId,
+          name: data.groupName,
+          groupId: data.groupId,
+          groupName: data.groupName,
+          avatar: data.avatar,
+          ownerId: data.ownerId,
+          announcement: data.announcement,
+          members: (data.members || []).map(m => typeof m === 'object' ? m.userId : m)
+        };
+        const existsIdx = this.groups.value.findIndex(g => g.id === data.groupId || g.groupId === data.groupId);
+        if (existsIdx >= 0) {
+          this.groups.value[existsIdx] = newGroup;
+        } else {
+          this.groups.value.push(newGroup);
+        }
+        this.notifyListeners('createGroup', data);
+        toast.success(`群聊【${data.groupName}】创建成功！`);
+        return data;
+      } else {
+        toast.error(data.message || '建群失败');
+        return null;
+      }
+    } catch (err) {
+      console.error('[IM-Client] Failed to create group', err);
+      toast.error('创建群组失败，请稍后重试');
+      return null;
+    }
+  }
+
+  async fetchMyGroups() {
+    if (!this.myUserId.value) return;
+    try {
+      const res = await api.get(`/api/business/group/my-groups?userId=${encodeURIComponent(this.myUserId.value)}`);
+      const data = res.data;
+      if (data.success && data.groups) {
+        this.groups.value = data.groups.map(g => ({
+          id: g.groupId,
+          name: g.groupName,
+          groupId: g.groupId,
+          groupName: g.groupName,
+          avatar: g.avatar,
+          ownerId: g.ownerId,
+          announcement: g.announcement,
+          members: g.memberIds || (g.members || []).map(m => typeof m === 'object' ? m.userId : m)
+        }));
+        // 自动并发补全各个群聊的成员详情
+        for (const grp of this.groups.value) {
+          if (!grp.members || grp.members.length === 0) {
+            this.fetchGroupDetail(grp.id);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[IM-Client] Failed to fetch user groups', err);
+    }
+  }
+
+  async fetchGroupDetail(groupId) {
+    if (!groupId) return null;
+    try {
+      const res = await api.get(`/api/business/group/detail?groupId=${encodeURIComponent(groupId)}`);
+      const data = res.data;
+      if (data.success) {
+        const memberIds = (data.members || []).map(m => typeof m === 'object' ? m.userId : m);
+        const updatedGroup = {
+          id: data.groupId,
+          name: data.groupName,
+          groupId: data.groupId,
+          groupName: data.groupName,
+          avatar: data.avatar,
+          ownerId: data.ownerId,
+          announcement: data.announcement,
+          members: memberIds,
+          memberDetails: data.members
+        };
+        const idx = this.groups.value.findIndex(g => g.id === groupId || g.groupId === groupId);
+        if (idx >= 0) {
+          this.groups.value[idx] = { ...this.groups.value[idx], ...updatedGroup };
+        } else {
+          this.groups.value.push(updatedGroup);
+        }
+        return updatedGroup;
+      }
+    } catch (err) {
+      console.error('[IM-Client] Failed to fetch group detail', err);
+    }
+    return null;
+  }
+
+  async addMembersToGroup(groupId, memberIds) {
+    try {
+      const url = `/api/business/group/add-members?groupId=${encodeURIComponent(groupId)}&operatorId=${encodeURIComponent(this.myUserId.value)}`;
+      const res = await api.post(url, memberIds);
+      const data = res.data;
+      if (data.success) {
+        toast.success('已将好友拉入群聊');
+        await this.fetchMyGroups();
+        return true;
+      } else {
+        toast.error(data.message || '拉人入群失败');
+        return false;
+      }
+    } catch (err) {
+      console.error('Failed to add group members', err);
+      return false;
+    }
+  }
+
+  async leaveGroup(groupId) {
+    try {
+      const url = `/api/business/group/leave?groupId=${encodeURIComponent(groupId)}&userId=${encodeURIComponent(this.myUserId.value)}`;
+      const res = await api.post(url);
+      const data = res.data;
+      if (data.success) {
+        toast.success('已退出群聊');
+        this.groups.value = this.groups.value.filter(g => g.id !== groupId);
+        return true;
+      } else {
+        toast.error(data.message || '退出群聊失败');
+        return false;
+      }
+    } catch (err) {
+      console.error('Failed to leave group', err);
+      return false;
+    }
   }
 
   registerListener(listener) {

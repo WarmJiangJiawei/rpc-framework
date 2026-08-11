@@ -48,22 +48,50 @@ public class MessageEventHandler implements EventHandler<MessageEvent> {
                 dto.setSeqId(generateNextSeqId());
             }
 
-            // 2. 调用动态风控规则引擎进行核查过滤，规则 Key 固定为 textAuditRule
-            boolean passed = org.ginger.im.risk.engine.GroovyEngineManager.getInstance()
-                    .evaluateFields(dto, "textAuditRule");
+            // 2. 调用企业级动态风控沙箱引擎评估策略管线 (含 50ms 熔断保护与合规处置动作)
+            org.ginger.im.risk.dto.RuleEvalResult evalResult = org.ginger.im.risk.engine.GroovyEngineManager.getInstance()
+                    .evaluatePipeline(dto);
 
-            // 3. 根据校验结果反馈客户端（以自定义二进制消息回写）
+            // 3. 根据企业风控处置动作 (Action Mode) 实施关断拦截或分流
             org.ginger.im.gateway.codec.ImProtocolMessage replyMsg;
-            if (!passed) {
-                log.warn("[Disruptor-Consumer] Message from [{}] blocked by risk engine: {}", channelId, dto.getContent());
-                byte[] replyBytes = "【风控拦截】您的消息包含敏感违规内容，发送失败。".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                replyMsg = org.ginger.im.gateway.codec.ImProtocolMessage.builder()
-                        .magicNumber(0xCAFEBABE)
-                        .version((byte) 1)
-                        .command((byte) 0x03) // 0x03 代表被风控拦截
-                        .length(replyBytes.length)
-                        .payload(replyBytes)
-                        .build();
+            if (!evalResult.isPassed()) {
+                String action = evalResult.getActionType();
+                log.warn("[Disruptor-Consumer] Message from [{}] triggered risk rule [{}] (Action={}): {}", 
+                        channelId, evalResult.getMatchedRuleKey(), action, dto.getContent());
+
+                if ("SILENT_DROP".equalsIgnoreCase(action)) {
+                    // 静默丢弃模式：回写成功 ACK 骗过发信方，但既不存库也不路由推送
+                    byte[] replyBytes = ("【TCP回执】消息已接收: " + dto.getContent()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    replyMsg = org.ginger.im.gateway.codec.ImProtocolMessage.builder()
+                            .magicNumber(0xCAFEBABE)
+                            .version((byte) 1)
+                            .command((byte) 0x99)
+                            .length(replyBytes.length)
+                            .payload(replyBytes)
+                            .build();
+                } else if ("WARN".equalsIgnoreCase(action)) {
+                    // 告警模式：标记违规日志后放行存库与推送
+                    dispatchToStorage(dto);
+                    routeMessageToReceiver(dto);
+                    byte[] replyBytes = ("【风控合规告警放行】消息已投递: " + dto.getContent()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    replyMsg = org.ginger.im.gateway.codec.ImProtocolMessage.builder()
+                            .magicNumber(0xCAFEBABE)
+                            .version((byte) 1)
+                            .command((byte) 0x99)
+                            .length(replyBytes.length)
+                            .payload(replyBytes)
+                            .build();
+                } else {
+                    // 默认 REJECT / REVIEW 模式：物理关断阻断，回传 0x03 拦截包
+                    byte[] replyBytes = ("【风控合规关断】消息包含合规敏感内容 [" + evalResult.getMatchedRuleName() + "]，发送失败。").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    replyMsg = org.ginger.im.gateway.codec.ImProtocolMessage.builder()
+                            .magicNumber(0xCAFEBABE)
+                            .version((byte) 1)
+                            .command((byte) 0x03) // 0x03 代表被风控拦截
+                            .length(replyBytes.length)
+                            .payload(replyBytes)
+                            .build();
+                }
             } else {
                 // 3.1 风控校验通过，异步分流调度至存储/业务微服务层进行 MySQL/Redis/Clickhouse 持久化
                 dispatchToStorage(dto);

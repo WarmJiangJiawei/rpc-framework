@@ -1,6 +1,7 @@
 package org.ginger.im.client.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
@@ -59,6 +60,15 @@ class LoginActivity : AppCompatActivity() {
 
         viewModel = ViewModelProvider(this)[ChatViewModel::class.java]
 
+        val kickReason = intent.getStringExtra("kickReason")
+        if (!kickReason.isNullOrEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("⚠️ 强制下线通知")
+                .setMessage(kickReason)
+                .setPositiveButton("我知道了", null)
+                .show()
+        }
+
         viewModel.connectionStatusLiveData.observe(this) { status ->
             tvStatus.text = status
         }
@@ -66,7 +76,7 @@ class LoginActivity : AppCompatActivity() {
         viewModel.isConnectedLiveData.observe(this) { isConnected ->
             if (isConnected) {
                 runOnUiThread {
-                    Toast.makeText(this, "登录成功，已接入即时通讯网关！", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "登录成功，状态：在线！", Toast.LENGTH_SHORT).show()
                     val intent = Intent(this, MainActivity::class.java).apply {
                         putExtra("userId", etUserId.text.toString().trim())
                     }
@@ -82,9 +92,11 @@ class LoginActivity : AppCompatActivity() {
             val password = etPassword.text.toString().trim()
 
             if (userId.isEmpty() || password.isEmpty()) {
-                Toast.makeText(this, "请填写微信号/手机号和密码", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "请填写账号或密码", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+
+            ImTcpClient.resetKickoutState() // 重置强踢下线标志，允许再次正常登录！
 
             tvStatus.text = "正在登录..."
             val baseUrl = AppConfig.baseUrl

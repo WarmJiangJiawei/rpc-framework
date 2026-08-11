@@ -3,24 +3,24 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/bg_main">
+    android:background="#EDEDED">
 
-    <!-- 1. 顶部 Header 工具栏 -->
+    <!-- 1. 微信 1:1 顶部 Header -->
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/card_bg"
-        android:elevation="4dp"
-        android:paddingHorizontal="16dp">
+        android:layout_height="52dp"
+        android:background="#EDEDED"
+        android:paddingHorizontal="12dp">
 
         <TextView
             android:id="@+id/btn_group_detail_back"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:text="← 返回"
-            android:textColor="@color/primary_blue"
-            android:textSize="15sp"
+            android:text="‹ 返回"
+            android:textColor="#191919"
+            android:textSize="18sp"
             android:textStyle="bold"
             android:padding="6dp" />
 
@@ -29,93 +29,361 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
-            android:text="群聊信息"
-            android:textColor="@color/text_primary"
+            android:text="聊天信息"
+            android:textColor="#191919"
             android:textSize="17sp"
             android:textStyle="bold" />
     </RelativeLayout>
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#DCDCDC" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="16dp">
+        android:overScrollMode="never">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- 2. 群成员九宫格 Header 区域 -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="👥 群成员列表"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="10dp" />
-
+            <!-- 2. 微信 1:1 群成员五列画廊卡片 (支持 + 邀请 / - 移出) -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_group_members"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card_rounded"
-                android:padding="12dp"
-                android:layout_marginBottom="20dp" />
+                android:background="#FFFFFF"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="16dp"
+                android:layout_marginBottom="10dp" />
 
-            <!-- 3. 群公告卡片 -->
+            <!-- 3. 设置分组一：群名称/群二维码/群公告 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card_rounded"
+                android:background="#FFFFFF"
                 android:orientation="vertical"
-                android:padding="16dp"
-                android:layout_marginBottom="20dp">
+                android:layout_marginBottom="10dp">
 
+                <!-- 群聊名称 -->
                 <RelativeLayout
+                    android:id="@+id/row_group_name"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp">
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp"
+                    android:background="?android:attr/selectableItemBackground">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="📢 群公告"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        android:layout_centerVertical="true"
+                        android:text="群聊名称"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
 
                     <TextView
-                        android:id="@+id/btn_edit_announcement"
+                        android:id="@+id/tv_group_name_val"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
                         android:layout_alignParentEnd="true"
-                        android:text="✏️ 编辑"
-                        android:textColor="@color/primary_blue"
-                        android:textSize="13sp"
-                        android:padding="4dp" />
+                        android:text="全员核心技术交流群 ›"
+                        android:textColor="#888888"
+                        android:textSize="14sp" />
                 </RelativeLayout>
 
-                <TextView
-                    android:id="@+id/tv_announcement_content"
+                <View
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="欢迎加入群聊！请遵守本群规范。"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp"
-                    android:lineSpacingExtra="3dp" />
+                    android:layout_height="1dp"
+                    android:background="#F0F0F0"
+                    android:layout_marginStart="16dp" />
+
+                <!-- 群二维码 -->
+                <RelativeLayout
+                    android:id="@+id/row_group_qrcode"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp"
+                    android:background="?android:attr/selectableItemBackground">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="群二维码"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true"
+                        android:text="🏁 ›"
+                        android:textColor="#888888"
+                        android:textSize="16sp" />
+                </RelativeLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#F0F0F0"
+                    android:layout_marginStart="16dp" />
+
+                <!-- 群公告 -->
+                <RelativeLayout
+                    android:id="@+id/row_group_announcement"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp"
+                    android:background="?android:attr/selectableItemBackground">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="群公告"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/tv_group_announcement_val"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true"
+                        android:text="未发布群公告 ›"
+                        android:textColor="#888888"
+                        android:textSize="14sp"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:maxWidth="200dp" />
+                </RelativeLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#F0F0F0"
+                    android:layout_marginStart="16dp" />
+
+                <!-- AI 摘要触发门槛设置 -->
+                <RelativeLayout
+                    android:id="@+id/row_ai_summary_threshold"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp"
+                    android:background="?android:attr/selectableItemBackground">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="🤖 AI 摘要触发门槛"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/tv_ai_threshold_val"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true"
+                        android:text="≥ 50 条消息 ›"
+                        android:textColor="#888888"
+                        android:textSize="14sp" />
+                </RelativeLayout>
             </LinearLayout>
 
-            <!-- 4. 退出/解散群聊按钮 -->
-            <Button
-                android:id="@+id/btn_quit_group"
+            <!-- 4. 设置分组二：开关选项 -->
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:text="🚪 退出群聊"
-                android:textColor="@color/offline_red"
-                android:backgroundTint="@color/card_bg"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:layout_height="wrap_content"
+                android:background="#FFFFFF"
+                android:orientation="vertical"
+                android:layout_marginBottom="10dp">
+
+                <!-- 消息免打扰 -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="消息免打扰"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
+
+                    <Switch
+                        android:id="@+id/switch_mute"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true" />
+                </RelativeLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#F0F0F0"
+                    android:layout_marginStart="16dp" />
+
+                <!-- 置顶聊天 -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="置顶聊天"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
+
+                    <Switch
+                        android:id="@+id/switch_sticky"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true" />
+                </RelativeLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#F0F0F0"
+                    android:layout_marginStart="16dp" />
+
+                <!-- 显示群成员昵称 -->
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="显示群成员昵称"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
+
+                    <Switch
+                        android:id="@+id/switch_show_nickname"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true"
+                        android:checked="true" />
+                </RelativeLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#F0F0F0"
+                    android:layout_marginStart="16dp" />
+
+                <!-- 全员禁言 (管理员/群主可开启) -->
+                <RelativeLayout
+                    android:id="@+id/row_group_all_mute"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="全员禁言 (仅群主/管理可发言)"
+                        android:textColor="#191919"
+                        android:textSize="15sp" />
+
+                    <Switch
+                        android:id="@+id/switch_group_all_mute"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true" />
+                </RelativeLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#F0F0F0"
+                    android:layout_marginStart="16dp" />
+
+                <!-- 转让群主 (仅原群主可见) -->
+                <RelativeLayout
+                    android:id="@+id/row_transfer_owner"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:paddingHorizontal="16dp"
+                    android:visibility="gone"
+                    android:background="?android:attr/selectableItemBackground">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:text="转让群主"
+                        android:textColor="#191919"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_centerVertical="true"
+                        android:layout_alignParentEnd="true"
+                        android:text="转让 ›"
+                        android:textColor="#888888"
+                        android:textSize="14sp" />
+                </RelativeLayout>
+            </LinearLayout>
+
+            <!-- 5. 设置分组三：清空聊天记录 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="#FFFFFF"
+                android:orientation="vertical"
+                android:layout_marginBottom="20dp">
+
+                <TextView
+                    android:id="@+id/btn_clear_chat_history"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:gravity="center"
+                    android:text="清空聊天记录"
+                    android:textColor="#FA5151"
+                    android:textSize="16sp"
+                    android:background="?android:attr/selectableItemBackground" />
+            </LinearLayout>
+
+            <!-- 6. 微信 1:1 大红退群/解散按钮 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="#FFFFFF"
+                android:layout_marginBottom="30dp">
+
+                <TextView
+                    android:id="@+id/btn_quit_or_disband"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:gravity="center"
+                    android:text="删除并退出"
+                    android:textColor="#FA5151"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:background="?android:attr/selectableItemBackground" />
+            </LinearLayout>
 
         </LinearLayout>
     </ScrollView>

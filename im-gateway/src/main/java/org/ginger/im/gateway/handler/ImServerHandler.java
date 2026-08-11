@@ -6,12 +6,13 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.ginger.im.gateway.codec.ImProtocolMessage;
 import org.ginger.im.gateway.disruptor.DisruptorManager;
+import org.ginger.im.gateway.route.RedisRouteManager;
 
 import java.nio.charset.StandardCharsets;
 
 /**
  * 接入网关业务逻辑处理器
- * 对接 Disruptor 无锁环形缓冲队列完成异步投递
+ * 实时校验会话在线凭证与强踢机制，对接 Disruptor 无锁环形缓冲队列完成异步投递
  *
  * @author ginger
  */
@@ -73,26 +74,61 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
             return;
         }
 
-        // 2. 正常鉴权上线通道，处理后续业务指令
+        // 2. 核心防线：实时校验 Redis 在线凭据是否已被管理员【强行踢下线】
+        boolean isOnlineInRedis = RedisRouteManager.getInstance().isUserOnlineInRedis(userId);
+        if (!isOnlineInRedis) {
+            log.warn("[ImServerHandler] User [{}] online token revoked or kicked offline by admin. Force closing Netty channel immediately!", userId);
+            sendKickOutAndClose(ctx, msg);
+            return;
+        }
+
+        // 3. 正常鉴权上线通道，处理后续业务指令
         log.info("[ImServerHandler] Received TCP frame from authenticated user [{}]: CMD={}, Len={}", 
                 userId, msg.getCommand(), msg.getLength());
 
-        // 2.1 处理 CMD = 0x09 (客户端消息投递确认 ACK)
+        // 3.1 处理 CMD = 0x09 (客户端消息投递确认 ACK)
         if (msg.getCommand() == (byte) 0x09) {
             handleClientAck(userId, payloadText);
             return;
         }
 
-        // 2.2 处理 CMD = 0x0A (客户端拉取离线消息请求)
+        // 3.2 处理 CMD = 0x0A (客户端拉取离线消息请求)
         if (msg.getCommand() == (byte) 0x0A) {
             handleOfflineSyncRequest(ctx, msg, userId, payloadText);
             return;
         }
 
-        // 2.3 核心聊天等业务指令：无锁队列发布异步化
+        // 3.3 核心聊天等业务指令：无锁队列与 Kafka 消息总线异步化 (在 < 1ms 内完成，绝对不挂起 Netty I/O 线程)
         DisruptorManager.publish(ctx, payloadText);
 
-        // 2.4 返回 TCP 入站接收回执 ACK (0x99)
+        try {
+            if (payloadText.startsWith("{")) {
+                com.fasterxml.jackson.databind.JsonNode node = MAPPER.readTree(payloadText);
+                String msgId = node.has("msgId") ? node.get("msgId").asText() : java.util.UUID.randomUUID().toString();
+                String targetId = node.has("targetId") ? node.get("targetId").asText() : "";
+                int chatType = node.has("chatType") ? node.get("chatType").asInt() : 0;
+                String content = node.has("content") ? node.get("content").asText() : payloadText;
+                int msgType = node.has("msgType") ? node.get("msgType").asInt() : 0;
+                String mediaUrl = node.has("mediaUrl") ? node.get("mediaUrl").asText() : "";
+
+                org.ginger.im.common.dto.KafkaMessagePayload payload = org.ginger.im.common.dto.KafkaMessagePayload.builder()
+                        .msgId(msgId)
+                        .chatType(chatType)
+                        .senderId(userId)
+                        .receiverId(targetId)
+                        .content(content)
+                        .msgType(msgType)
+                        .mediaUrl(mediaUrl)
+                        .timestamp(System.currentTimeMillis())
+                        .build();
+
+                org.ginger.im.gateway.kafka.ImKafkaProducer.sendChatMessage(payload);
+            }
+        } catch (Exception e) {
+            log.debug("Kafka 消息解析投递降级: {}", e.getMessage());
+        }
+
+        // 3.4 返回 TCP 入站接收回执 ACK (0x99)
         byte[] replyBytes = ("【TCP回执】已接收入站负载: " + payloadText).getBytes(StandardCharsets.UTF_8);
         ImProtocolMessage replyMsg = ImProtocolMessage.builder()
                 .magicNumber(msg.getMagicNumber())
@@ -102,6 +138,22 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
                 .payload(replyBytes)
                 .build();
         ctx.writeAndFlush(replyMsg);
+    }
+
+    private void sendKickOutAndClose(ChannelHandlerContext ctx, ImProtocolMessage msg) {
+        String uId = ctx.channel().attr(USER_ID).get();
+        if (uId != null) {
+            org.ginger.im.gateway.session.LocalSessionManager.getInstance().unregisterSession(uId);
+        }
+        byte[] kickBytes = "【系统通知】您已被管理员强制踢下线！".getBytes(StandardCharsets.UTF_8);
+        ImProtocolMessage kickMsg = ImProtocolMessage.builder()
+                .magicNumber(msg.getMagicNumber())
+                .version(msg.getVersion())
+                .command((byte) 0x09) // 0x09 强踢指令
+                .length(kickBytes.length)
+                .payload(kickBytes)
+                .build();
+        ctx.writeAndFlush(kickMsg).addListener(future -> ctx.close());
     }
 
     /**
@@ -229,7 +281,6 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
                     })
                     .exceptionally(ex -> {
                         log.warn("[ImServerHandler] Token verification service unreachable, falling back to mock authentication for testing.");
-                        // 租约回退：测试环境下使用 token 内容作为临时用户 ID，防止多用户测试时因同名 Kick out 导致断连
                         String fallbackUserId = (finalToken != null && !finalToken.isEmpty()) ? finalToken : "system";
                         
                         ctx.channel().attr(USER_ID).set(fallbackUserId);

@@ -53,6 +53,7 @@ public class ImGatewayServer {
 
             // 动态注册并开始定时刷新网关在协调中心处的活跃租约 (25s 心跳频率)
             startRegistryRenew(port);
+            startHttpKickEndpoint();
 
             // 4. 注册优雅关闭的 JVM 钩子，确保突然退出时网络资源正常回收
             Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
@@ -128,6 +129,44 @@ public class ImGatewayServer {
             log.info("[Registry] Successfully unregistered gateway from coordinator.");
         } catch (Exception e) {
             log.warn("[Registry] Failed to unregister gateway (Coordinator offline)");
+        }
+    }
+
+    private void startHttpKickEndpoint() {
+        try {
+            com.sun.net.httpserver.HttpServer kickServer = com.sun.net.httpserver.HttpServer.create(
+                    new java.net.InetSocketAddress(52026), 0);
+            kickServer.createContext("/kick", exchange -> {
+                try {
+                    String query = exchange.getRequestURI().getQuery();
+                    String userId = "";
+                    String reason = "违反企业安全合规协议，强制下线";
+                    if (query != null) {
+                        for (String param : query.split("&")) {
+                            String[] pair = param.split("=");
+                            if (pair.length == 2) {
+                                if ("userId".equals(pair[0])) userId = java.net.URLDecoder.decode(pair[1], java.nio.charset.StandardCharsets.UTF_8);
+                                if ("reason".equals(pair[0])) reason = java.net.URLDecoder.decode(pair[1], java.nio.charset.StandardCharsets.UTF_8);
+                            }
+                        }
+                    }
+                    if (!userId.isEmpty()) {
+                        org.ginger.im.gateway.session.LocalSessionManager.getInstance().kickUserLocally(userId, reason);
+                        log.warn("[HttpKickEndpoint] Received direct HTTP kickout request for user: {}, reason: {}", userId, reason);
+                    }
+                    byte[] resp = "{\"success\":true,\"message\":\"User kicked\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, resp.length);
+                    exchange.getResponseBody().write(resp);
+                    exchange.close();
+                } catch (Exception e) {
+                    log.error("Http kick error", e);
+                }
+            });
+            kickServer.start();
+            log.info("IM Gateway Direct HTTP Kick Endpoint listening on port: 52026");
+        } catch (Exception e) {
+            log.warn("Failed to start HTTP kick endpoint: {}", e.getMessage());
         }
     }
 

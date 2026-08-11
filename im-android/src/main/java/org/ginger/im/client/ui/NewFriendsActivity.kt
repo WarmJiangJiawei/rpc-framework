@@ -84,11 +84,26 @@ class NewFriendsActivity : AppCompatActivity() {
                 val greetingText = result["greetingText"]?.toString() ?: "我通过了你的朋友验证请求，现在我们可以开始聊天了"
                 val applicantId = apply.applicantId
 
-                // 1. 同意者本地 Room 数据库写入系统开场白消息
+                val applyGreeting = apply.greeting.ifEmpty { "你好，我是 $applicantId，请求添加好友" }
+
+                // 1. 同意者 (User B) 本地 Room 数据库写入 2 条开场消息:
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     try {
                         val db = org.ginger.im.client.db.AppLocalDatabase.getInstance(this@NewFriendsActivity)
-                        val entity = org.ginger.im.client.db.LocalMessageEntity(
+                        
+                        // (1) 对方 (User A 申请人) 发给我的好友打招呼消息 (在左侧气泡)
+                        val msgFromApplicant = org.ginger.im.client.db.LocalMessageEntity(
+                            msgId = java.util.UUID.randomUUID().toString(),
+                            senderId = applicantId,
+                            receiverId = currentUserId,
+                            content = applyGreeting,
+                            isSentByMe = false,
+                            status = 1
+                        )
+                        db.messageDao().insertMessage(msgFromApplicant)
+
+                        // (2) 我 (User B 同意者) 回复对方的通过验证消息 (在右侧气泡)
+                        val msgFromMe = org.ginger.im.client.db.LocalMessageEntity(
                             msgId = java.util.UUID.randomUUID().toString(),
                             senderId = currentUserId,
                             receiverId = applicantId,
@@ -96,11 +111,11 @@ class NewFriendsActivity : AppCompatActivity() {
                             isSentByMe = true,
                             status = 1
                         )
-                        db.messageDao().insertMessage(entity)
+                        db.messageDao().insertMessage(msgFromMe)
                     } catch (e: Exception) {}
                 }
 
-                // 2. 长连接推送给申请发起者 (User A)
+                // 2. 长连接推送给申请发起者 (User A)，将 B 的同意验证回复推送给 A
                 try {
                     ImTcpClient.sendChatMessage(0, applicantId, greetingText)
                 } catch (e: Exception) {}

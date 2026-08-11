@@ -27,10 +27,21 @@ interface MessageDao {
         SELECT * FROM local_messages 
         WHERE (senderId = :targetId AND receiverId = :currentUserId)
            OR (senderId = :currentUserId AND receiverId = :targetId)
-           OR (receiverId = :targetId AND isSentByMe = 1)
+           OR (senderId = :targetId)
+           OR (receiverId = :targetId)
         ORDER BY timestamp ASC
     """)
     fun getMessagesForTarget(currentUserId: String, targetId: String): LiveData<List<LocalMessageEntity>>
+
+    @Query("""
+        SELECT * FROM local_messages 
+        WHERE (senderId = :targetId AND receiverId = :currentUserId)
+           OR (senderId = :currentUserId AND receiverId = :targetId)
+           OR (senderId = :targetId)
+           OR (receiverId = :targetId)
+        ORDER BY timestamp ASC
+    """)
+    suspend fun getRawMessagesForTarget(currentUserId: String, targetId: String): List<LocalMessageEntity>
 
     /**
      * 更新消息发送状态 (0-发送中, 1-已送达, 2-被拒收)

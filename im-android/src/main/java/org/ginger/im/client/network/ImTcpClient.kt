@@ -1,6 +1,6 @@
 package org.ginger.im.client.network
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.ginger.im.client.model.ImProtocolFrame
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -14,23 +14,19 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Kotlin 原生单例 Socket 长连接网络引擎
- * 具备鉴权握手 (0x01/0x02)、定时心跳 (0x06/0x08)、自动 ACK (0x09) 与容灾重连能力
+ * Android IM Netty 长连接 TCP 客户端 (支持强踢下线与风控拦截)
  *
  * @author ginger
  */
 object ImTcpClient {
 
-    private val mapper = jacksonObjectMapper()
-
-    private var socket: Socket? = null
-    private var input: DataInputStream? = null
-    private var output: DataOutputStream? = null
+    private const val TAG = "ImTcpClient"
 
     var host: String = "localhost"
     var port: Int = 52025
     var token: String = ""
     var userId: String = ""
+    var isKickedOut: Boolean = false
 
     val isConnected = AtomicBoolean(false)
     val isConnecting = AtomicBoolean(false)
@@ -38,6 +34,7 @@ object ImTcpClient {
     var listener: MessageListener? = null
     var messageCallback: ((String, String, String) -> Unit)? = null
     var connectionCallback: ((Boolean, String) -> Unit)? = null
+    var kickoutCallback: ((String) -> Unit)? = null
 
     fun setMessageListener(callback: (String, String, String) -> Unit) {
         this.messageCallback = callback
@@ -47,9 +44,29 @@ object ImTcpClient {
         this.connectionCallback = callback
     }
 
+    fun setOnKickoutListener(callback: (String) -> Unit) {
+        this.kickoutCallback = callback
+    }
+
+    private var socket: Socket? = null
+    private var input: DataInputStream? = null
+    private var output: DataOutputStream? = null
+
     private var readThread: Thread? = null
     private val timerScheduler: ScheduledExecutorService = Executors.newScheduledThreadPool(2)
     private var heartbeatFuture: ScheduledFuture<*>? = null
+
+    private val mapper = ObjectMapper()
+
+    interface MessageListener {
+        fun onConnected(userId: String)
+        fun onMessageReceived(frame: ImProtocolFrame, payload: String)
+        fun onError(e: Exception)
+    }
+
+    fun resetKickoutState() {
+        isKickedOut = false
+    }
 
     /**
      * 发起 TCP 连接并进行 Token 鉴权 (CMD = 0x01)
@@ -62,6 +79,9 @@ object ImTcpClient {
             this.userId = userId
         }
 
+        // 重新发起登录/连接时，清空强踢下线标志，允许重新建立连接
+        isKickedOut = false
+
         if (isConnecting.get() || isConnected.get()) return
 
         isConnecting.set(true)
@@ -71,30 +91,34 @@ object ImTcpClient {
     private fun doConnect() {
         try {
             socket = Socket(host, port)
+            socket?.tcpNoDelay = true
             input = DataInputStream(socket!!.getInputStream())
             output = DataOutputStream(socket!!.getOutputStream())
 
-            // 1. 发送 CMD = 0x01 Token 鉴权请求
-            val tokenBytes = token.toByteArray(StandardCharsets.UTF_8)
-            val authFrame = ImProtocolFrame(command = 0x01, payload = tokenBytes)
-            authFrame.writeToStream(output!!)
-
-            // 2. 接收 CMD = 0x02 鉴权成功响应
-            val respFrame = ImProtocolFrame.readFromStream(input!!)
-            if (respFrame.command == 0x02.toByte()) {
-                if (this.userId.isEmpty()) {
-                    this.userId = token
+            // 1. 发送 CMD = 0x01 鉴权包
+            val authJson = """
+                {
+                  "token": "$token",
+                  "userId": "$userId",
+                  "clientType": "ANDROID"
                 }
+            """.trimIndent()
+            val authBytes = authJson.toByteArray(StandardCharsets.UTF_8)
+            sendFrame(ImProtocolFrame(command = 0x01, payload = authBytes))
+
+            // 2. 读取服务端 0x02 鉴权 ACK 回执
+            val ackFrame = ImProtocolFrame.readFromStream(input!!)
+            if (ackFrame.command == 0x02.toByte()) {
                 isConnected.set(true)
                 isConnecting.set(false)
 
                 listener?.onConnected(userId)
-                connectionCallback?.invoke(true, "● 已连接")
+                connectionCallback?.invoke(true, "● 在线")
 
                 startReadLoop()
                 startHeartbeatTimer()
             } else {
-                throw IOException("Authentication rejected by gateway. Command: ${respFrame.command}")
+                throw IOException("Authentication failed on IM Gateway. Code: ${ackFrame.command}")
             }
         } catch (e: Exception) {
             isConnecting.set(false)
@@ -112,8 +136,29 @@ object ImTcpClient {
                     val frame = ImProtocolFrame.readFromStream(input!!)
                     val payloadText = String(frame.payload, StandardCharsets.UTF_8)
 
-                    // 拦截 CMD = 0x08 Pong
+                    // 拦截 CMD = 0x08 Pong 心跳
                     if (frame.command == 0x08.toByte()) continue
+
+                    // 收到强踢信令 (CMD 0x98 / 0x09 带踢下线或 KICK_OUT) -> 强行断连并跳转登录页
+                    if (frame.command == 0x98.toByte() || frame.command == 0x07.toByte() || payloadText.contains("KICK_OUT") || payloadText.contains("踢下线")) {
+                        isKickedOut = true
+                        var reason = "您因违反企业安全合规协议，已被管理员强制踢下线！"
+                        if (payloadText.contains("reason")) {
+                            try {
+                                val node = mapper.readTree(payloadText)
+                                if (node.has("reason")) {
+                                    reason = node.get("reason").asText()
+                                }
+                            } catch (e: Exception) {}
+                        } else if (payloadText.isNotEmpty() && !payloadText.startsWith("{")) {
+                            reason = payloadText
+                        }
+
+                        disconnect("已被管理员强制踢下线: $reason")
+                        connectionCallback?.invoke(false, "● 已被强制下线")
+                        kickoutCallback?.invoke(reason)
+                        break
+                    }
 
                     // 收到 CMD = 0x05 聊天消息时，自动回复 CMD = 0x09 Client ACK
                     if (frame.command == 0x05.toByte()) {
@@ -172,7 +217,12 @@ object ImTcpClient {
     @Synchronized
     @Throws(IOException::class)
     fun sendChatMessage(chatType: Int, targetId: String, content: String) {
-        if (!isConnected.get()) throw IOException("TCP Socket is offline.")
+        if (isKickedOut) {
+            throw IOException("您已被管理员强制下线，无法发送消息！")
+        }
+        if (!isConnected.get()) {
+            throw IOException("TCP 网络未连接，无法发送消息。")
+        }
 
         val json = """
             {
@@ -189,30 +239,19 @@ object ImTcpClient {
     }
 
     @Synchronized
-    @Throws(IOException::class)
-    fun requestOfflineSync(lastSeqId: Long) {
-        if (!isConnected.get()) throw IOException("TCP Socket is offline.")
-
-        val bytes = lastSeqId.toString().toByteArray(StandardCharsets.UTF_8)
-        sendFrame(ImProtocolFrame(command = 0x0A, payload = bytes))
-    }
-
-    @Synchronized
-    @Throws(IOException::class)
-    fun sendFrame(frame: ImProtocolFrame) {
+    private fun sendFrame(frame: ImProtocolFrame) {
         output?.let {
-            if (isConnected.get()) {
-                frame.writeToStream(it)
-            }
+            frame.writeToStream(it)
+            it.flush()
         }
     }
 
-    fun disconnect(reason: String = "User logout") {
-        if (isConnected.compareAndSet(true, false)) {
-            heartbeatFuture?.cancel(true)
-            closeSocket()
-            listener?.onDisconnected(reason)
-        }
+    fun disconnect(reason: String = "Client disconnect") {
+        isConnected.set(false)
+        isConnecting.set(false)
+        heartbeatFuture?.cancel(true)
+        closeSocket()
+        connectionCallback?.invoke(false, "● 未连接")
     }
 
     private fun closeSocket() {
@@ -221,5 +260,8 @@ object ImTcpClient {
             output?.close()
             socket?.close()
         } catch (e: Exception) {}
+        input = null
+        output = null
+        socket = null
     }
 }

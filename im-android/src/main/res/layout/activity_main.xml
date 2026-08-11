@@ -31,7 +31,7 @@
             android:layout_toEndOf="@id/tv_main_title"
             android:layout_centerVertical="true"
             android:layout_marginStart="10dp"
-            android:text="● 已接入网关"
+            android:text="● 在线"
             android:textColor="@color/online_green"
             android:textSize="12sp" />
 

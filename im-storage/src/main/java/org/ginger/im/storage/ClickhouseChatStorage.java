@@ -41,9 +41,47 @@ public class ClickhouseChatStorage {
 
     @PostConstruct
     public void init() {
+        // 自动建立 ClickHouse 归档表引擎
+        initClickhouseTable();
         // 启动定时落盘刷新线程
         scheduler.scheduleWithFixedDelay(this::flushBuffer, FLUSH_INTERVAL_MS, FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS);
         log.info("Clickhouse Batch Flusher Scheduler initialized. Interval: {}ms, Threshold: {}", FLUSH_INTERVAL_MS, BATCH_SIZE_THRESHOLD);
+    }
+
+    private void initClickhouseTable() {
+        String ddl = """
+            CREATE TABLE IF NOT EXISTS default.im_history_log (
+                msg_id String,
+                sender_id String,
+                receiver_id String,
+                content String,
+                chat_type Int8,
+                created_date DateTime DEFAULT now()
+            ) ENGINE = MergeTree()
+            ORDER BY (created_date, sender_id, receiver_id);
+        """;
+        try (Connection conn = DriverManager.getConnection(url, "default", "");
+             PreparedStatement ps = conn.prepareStatement(ddl)) {
+            ps.execute();
+            log.info("Clickhouse 消息冷归档表 default.im_history_log 检查/初始化成功");
+        } catch (Throwable e) {
+            log.debug("Clickhouse 表建表静默降级: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 投递 Kafka 消息至 ClickHouse 缓冲队列（支持大厂异步吞吐）
+     */
+    public void asyncStoreMessage(org.ginger.im.common.dto.KafkaMessagePayload payload) {
+        if (payload == null) return;
+        IMProtocol msg = IMProtocol.builder()
+                .senderId(payload.getSenderId())
+                .receiverId(payload.getReceiverId())
+                .content(payload.getContent())
+                .chatType(payload.getChatType() != null ? payload.getChatType() : 0)
+                .timestamp(payload.getTimestamp() != null ? payload.getTimestamp() : System.currentTimeMillis())
+                .build();
+        asyncStoreMessage(msg);
     }
 
     /**

@@ -45,7 +45,7 @@ class FriendProfileActivity : AppCompatActivity() {
         btnBack.setOnClickListener { finish() }
 
         tvNickname.text = friendNickname
-        tvUserId.text = "微信号: $friendId"
+        tvUserId.text = "账号: $friendId"
 
         // 点击 "发消息" 按钮，调起对话框 Activity
         btnSendMsg.setOnClickListener {
@@ -64,6 +64,33 @@ class FriendProfileActivity : AppCompatActivity() {
         btnDeleteFriend.setOnClickListener {
             showDeleteDialog()
         }
+
+        val rowUserQrCode = findViewById<android.view.View>(R.id.row_user_qrcode)
+        rowUserQrCode.setOnClickListener {
+            showUserQrCodeDialog()
+        }
+    }
+
+    private fun showUserQrCodeDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_user_qrcode, null)
+        val tvName = view.findViewById<TextView>(R.id.tv_qrcode_user_name)
+        val tvId = view.findViewById<TextView>(R.id.tv_qrcode_user_id)
+        val ivQrCode = view.findViewById<android.widget.ImageView>(R.id.iv_user_qrcode_bitmap)
+
+        tvName.text = friendNickname
+        tvId.text = "微信号: $friendId"
+
+        // 生成 100% 真实可扫描的个人二维码 Bitmap
+        val qrContent = "ginger://user?id=$friendId&nickname=${java.net.URLEncoder.encode(friendNickname, "UTF-8")}"
+        val qrBmp = org.ginger.im.client.util.QRCodeUtil.createQRCode(qrContent, 500, 500)
+        if (qrBmp != null) {
+            ivQrCode.setImageBitmap(qrBmp)
+        }
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setView(view)
+            .setPositiveButton("关闭", null)
+            .show()
     }
 
     private fun showDeleteDialog() {
@@ -75,6 +102,12 @@ class FriendProfileActivity : AppCompatActivity() {
                     override fun onSuccess(result: Map<String, Any>) {
                         runOnUiThread {
                             Toast.makeText(this@FriendProfileActivity, "已删除好友 $friendNickname", Toast.LENGTH_SHORT).show()
+                            // 关键修复：删除好友后清除中间的 ChatActivity 实例，直接回到主界面（会话列表）
+                            val intent = Intent(this@FriendProfileActivity, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                putExtra("userId", currentUserId)
+                            }
+                            startActivity(intent)
                             finish()
                         }
                     }

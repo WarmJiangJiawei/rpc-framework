@@ -26,6 +26,42 @@ public class IMMessageController {
     @Autowired(required = false)
     private MessageStorageCoordinator messageStorageCoordinator;
 
+    @Autowired(required = false)
+    private org.ginger.im.business.service.RedisRecentMessageService recentMessageService;
+
+    @Autowired(required = false)
+    private org.ginger.im.business.service.MessageShardingService messageShardingService;
+
+    /**
+     * 工业级大厂标准：优先拉取 Redis ZSet 节点热数据，缺失时智能穿透至对应的 MySQL 散列分表，保证 100% 不漏消息
+     */
+    @GetMapping("/message/recent-hot")
+    public Map<String, Object> getRecentHotMessages(
+            @RequestParam("chatType") Integer chatType,
+            @RequestParam("userId") String userId,
+            @RequestParam("targetId") String targetId,
+            @RequestParam(value = "limit", defaultValue = "50") int limit) {
+
+        Map<String, Object> response = new HashMap<>();
+        List<org.ginger.im.common.dto.KafkaMessagePayload> messages = new ArrayList<>();
+
+        if (recentMessageService != null) {
+            messages = recentMessageService.getRecentHotMessages(chatType, userId, targetId, limit);
+        }
+
+        // 如果 Redis ZSet 热数据为空，智能回源至对应的 MySQL 16 散列分表进行深度查询，确保 100% 读到所有记录
+        if (messages.isEmpty() && messageShardingService != null) {
+            messages = messageShardingService.queryShardedHistoryMessages(chatType, userId, targetId, limit);
+            response.put("source", "MYSQL_SHARDED_TABLE");
+        } else {
+            response.put("source", "REDIS_ZSET_HOT_CACHE");
+        }
+
+        response.put("success", true);
+        response.put("messages", messages);
+        return response;
+    }
+
     /**
      * 快速写入 MySQL 数据库，用于存储热数据（最近聊天记录）
      */

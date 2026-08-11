@@ -144,23 +144,23 @@
       <div v-if="activeTab === 'groups'" class="list-items-container">
         <div 
           v-for="group in groups" 
-          :key="group.id" 
+          :key="group.id || group.groupId" 
           class="list-item"
-          :class="{ active: currentChat && currentChat.type === 'group' && currentChat.id === group.id }"
-          @click="selectChat('group', group.id)"
+          :class="{ active: currentChat && currentChat.type === 'group' && (currentChat.id === group.id || currentChat.id === group.groupId) }"
+          @click="selectChat('group', group.id || group.groupId)"
         >
           <div class="item-avatar-wrapper">
-            <div class="item-avatar group-avatar-style">{{ group.name.substring(0, 2).toUpperCase() }}</div>
+            <div class="item-avatar group-avatar-style">{{ (group.name || group.groupName || '群聊').substring(0, 2).toUpperCase() }}</div>
           </div>
           <div class="item-content">
             <div class="item-header-row">
-              <span class="item-name">{{ group.name }}</span>
+              <span class="item-name">{{ group.name || group.groupName || (group.id || group.groupId) }}</span>
               <span class="item-time">12:30</span>
             </div>
             <span class="item-msg-snippet">群聊已开启</span>
           </div>
-          <span v-if="unreadCount['group:' + group.id]" class="item-unread-badge">
-            {{ unreadCount['group:' + group.id] }}
+          <span v-if="unreadCount['group:' + (group.id || group.groupId)]" class="item-unread-badge">
+            {{ unreadCount['group:' + (group.id || group.groupId)] }}
           </span>
         </div>
         <div v-if="groups.length === 0" class="empty-list-text">{{ t('empty_groups') }}</div>

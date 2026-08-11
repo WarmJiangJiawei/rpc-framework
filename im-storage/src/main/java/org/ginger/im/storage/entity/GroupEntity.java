@@ -37,6 +37,12 @@ public class GroupEntity {
     @Column(name = "announcement", columnDefinition = "TEXT")
     private String announcement;
 
+    @Column(name = "is_muted")
+    private Integer isMuted; // 0-正常, 1-全员禁言
+
+    @Column(name = "ai_summary_threshold")
+    private Integer aiSummaryThreshold; // AI 摘要触发门槛，默认 50 条
+
     @Column(name = "create_time", nullable = false, updatable = false)
     @Temporal(TemporalType.TIMESTAMP)
     private Date createTime;

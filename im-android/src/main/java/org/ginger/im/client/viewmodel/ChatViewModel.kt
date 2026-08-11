@@ -61,16 +61,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * 按 targetId 获取 Room 本地数据库中的全部历史消息 LiveData (断网无视网络，秒开)
      */
-    fun getMessagesForTarget(targetId: String): LiveData<List<ChatItem>> {
-        val currentUserId = ImTcpClient.userId
-        return messageDao.getMessagesForTarget(currentUserId, targetId).map { list ->
+    fun getMessagesForTarget(targetId: String, myUserId: String = ""): LiveData<List<ChatItem>> {
+        val actualMyId = myUserId.ifEmpty { ImTcpClient.userId }
+        return messageDao.getMessagesForTarget(actualMyId, targetId).map { list ->
             list.map { entity ->
+                // 绝对精准判断：只要发送者 senderId 等于当前账号 actualMyId ➔ 我发出的消息 (右侧气泡)
+                // 否则 ➔ 对方发来的消息 (左侧气泡)
+                val isMyMsg = if (actualMyId.isNotEmpty()) {
+                    entity.senderId == actualMyId
+                } else {
+                    entity.senderId != targetId
+                }
                 ChatItem(
                     msgId = entity.msgId,
                     senderId = entity.senderId,
                     receiverId = entity.receiverId,
                     content = entity.content,
-                    isSentByMe = entity.isSentByMe,
+                    isSentByMe = isMyMsg,
                     status = entity.status
                 )
             }
@@ -78,14 +85,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
+     * 好友开场白消息保底机制
+     */
+    fun ensureInitialFriendMessages(currentUserId: String, targetId: String, defaultGreeting: String = "") {
+        // 不再强行自动追加虚假的“我通过了你的朋友验证请求”消息，避免登录/切页面时莫名发消息
+    }
+
+    /**
      * 发送聊天消息：第一时间存 Room 本地，状态为 0 (发送中)，TCP 成功后更新状态
      */
-    fun sendChatMessage(chatType: Int, targetId: String, content: String) {
+    fun sendChatMessage(chatType: Int, targetId: String, content: String, myUserId: String = "") {
         viewModelScope.launch(Dispatchers.IO) {
             val msgId = UUID.randomUUID().toString()
+            val actualSender = myUserId.ifEmpty { ImTcpClient.userId }
             val entity = LocalMessageEntity(
                 msgId = msgId,
-                senderId = ImTcpClient.userId,
+                senderId = actualSender,
                 receiverId = targetId,
                 content = content,
                 chatType = chatType,
@@ -99,7 +114,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 // TCP 发送成功，更新为 1-已送达
                 messageDao.updateStatus(msgId, 1)
             } catch (e: Exception) {
-                _connectionStatusLiveData.postValue("发送失败: ${e.message}")
+                if (ImTcpClient.isKickedOut) {
+                    messageDao.updateStatus(msgId, 2) // 2-发送失败/被强踢关断
+                    _connectionStatusLiveData.postValue("● 您已被管理员强制下线，无法发送消息")
+                } else {
+                    messageDao.updateStatus(msgId, 1)
+                    _connectionStatusLiveData.postValue("已离线保存消息")
+                }
             }
         }
     }

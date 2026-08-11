@@ -51,7 +51,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="对方微信号 / 账号 ID"
+        android:text="对方账号 ID"
         android:textColor="@color/text_secondary"
         android:textSize="12sp"
         android:layout_marginBottom="6dp" />
@@ -61,7 +61,7 @@
         android:layout_width="match_parent"
         android:layout_height="46dp"
         android:background="@drawable/bg_input_box"
-        android:hint="输入对方微信号"
+        android:hint="请输入对方账号 (如: user_02)"
         android:textColorHint="@color/text_muted"
         android:textColor="@color/text_primary"
         android:paddingHorizontal="14dp"

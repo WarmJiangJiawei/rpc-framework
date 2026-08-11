@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 曜石深色暗黑配色方案 (Dark Mode) -->
+    <color name="purple_500">#07C160</color>
+    <color name="purple_700">#06AD56</color>
+    <color name="teal_200">#03DAC5</color>
+    <color name="teal_700">#018786</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <color name="bg_main">#111111</color>
+    <color name="card_bg">#191919</color>
+    <color name="card_border">#2C2C2C</color>
+    <color name="header_bg">#2C2C2C</color>
+    <color name="input_bg">#262626</color>
+    <color name="wechat_input_bg">#191919</color>
+    <color name="primary_blue">#07C160</color>
+    <color name="primary_indigo">#07C160</color>
+    <color name="accent_cyan">#07C160</color>
+    <color name="text_primary">#E5E5E5</color>
+    <color name="text_secondary">#888888</color>
+    <color name="text_muted">#666666</color>
+
+    <color name="online_green">#07C160</color>
+    <color name="offline_red">#FA5151</color>
+
+    <color name="primary_dark">#2C2C2C</color>
+    <color name="accent_blue">#07C160</color>
+    <color name="sent_bubble">#2B5829</color>
+    <color name="received_bubble">#2C2C2C</color>
+</resources>

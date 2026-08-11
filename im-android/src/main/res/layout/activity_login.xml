@@ -62,7 +62,7 @@
             android:background="@null"
             android:hint="输入用户名 (如 user_01)"
             android:singleLine="true"
-            android:text="user_01"
+            android:text="Ginger"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_muted"
             android:textSize="15sp" />

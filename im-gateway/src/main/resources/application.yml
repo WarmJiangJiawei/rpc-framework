@@ -1,0 +1,15 @@
+server:
+  port: 8080
+
+im:
+  gateway:
+    port: 52025
+    http-kick-port: 52026
+
+spring:
+  data:
+    redis:
+      host: 103.236.98.220
+      port: 49996
+      password: ""
+      timeout: 2000ms

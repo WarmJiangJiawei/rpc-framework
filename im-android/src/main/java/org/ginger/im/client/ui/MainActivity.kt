@@ -14,8 +14,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import android.view.WindowManager
 import org.ginger.im.client.R
 import org.ginger.im.client.config.AppConfig
+import org.ginger.im.client.db.AppLocalDatabase
+import org.ginger.im.client.db.LocalMessageEntity
 import org.ginger.im.client.network.ApiClient
 import org.ginger.im.client.network.ImTcpClient
 import kotlinx.coroutines.launch
@@ -47,7 +50,27 @@ class MainActivity : AppCompatActivity() {
     private val sessionList = mutableListOf<SessionModel>()
     private val friendList = mutableListOf<FriendModel>()
 
+    private val profileLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        loadMyProfileInfo()
+    }
+
+    private fun loadMyProfileInfo() {
+        ApiClient.getUserInfo(AppConfig.baseUrl, currentUserId, object : ApiClient.ApiCallback<Map<String, Any>> {
+            override fun onSuccess(result: Map<String, Any>) {
+                val nick = result["nickname"]?.toString() ?: currentUserId
+                runOnUiThread {
+                    try {
+                        val tvMeNickname = viewMe.findViewById<TextView>(R.id.tv_me_nickname)
+                        tvMeNickname.text = nick
+                    } catch (e: Exception) {}
+                }
+            }
+            override fun onError(errorMsg: String) {}
+        })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        org.ginger.im.client.util.ThemeManager.initTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
@@ -65,12 +88,25 @@ class MainActivity : AppCompatActivity() {
         viewModel.isConnectedLiveData.observe(this) { isConnected ->
             runOnUiThread {
                 if (isConnected) {
-                    tvConnectionIndicator.text = "● 已接入网关"
+                    tvConnectionIndicator.text = "● 在线"
                     tvConnectionIndicator.setTextColor(resources.getColor(R.color.online_green, theme))
                 } else {
                     tvConnectionIndicator.text = "● 已断开"
                     tvConnectionIndicator.setTextColor(resources.getColor(R.color.offline_red, theme))
                 }
+            }
+        }
+
+        // 监听管理员强踢下线指令
+        ImTcpClient.setOnKickoutListener { kickReason ->
+            runOnUiThread {
+                Toast.makeText(this, kickReason, Toast.LENGTH_LONG).show()
+                val intent = Intent(this, LoginActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    putExtra("kickReason", kickReason)
+                }
+                startActivity(intent)
+                finish()
             }
         }
 
@@ -85,7 +121,7 @@ class MainActivity : AppCompatActivity() {
                 groups.forEach { (targetId, msgs) ->
                     if (targetId.isNotEmpty()) {
                         val latest = msgs.first()
-                        updateSessionList(targetId, latest.content, isUnread = false)
+                        updateSessionList(targetId, latest.content, isUnread = false, timestamp = latest.timestamp)
                     }
                 }
             }
@@ -93,8 +129,41 @@ class MainActivity : AppCompatActivity() {
 
         initViews()
 
-        // 顶部添加按钮
-        btnQuickAdd.setOnClickListener { showAddFriendDialog() }
+        // 顶部微信 1:1 快捷 + 菜单
+        btnQuickAdd.setOnClickListener {
+            val popup = PopupMenu(this, btnQuickAdd)
+            popup.menu.add(0, 1, 0, "💬 发起群聊")
+            popup.menu.add(0, 2, 1, "➕ 添加朋友")
+            popup.menu.add(0, 3, 2, "📷 扫一扫")
+            popup.setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> {
+                        val intent = Intent(this, SelectFriendsActivity::class.java).apply {
+                            putExtra("currentUserId", currentUserId)
+                            putExtra("mode", "CREATE_GROUP")
+                        }
+                        startActivity(intent)
+                        true
+                    }
+                    2 -> {
+                        val intent = Intent(this, NewFriendsActivity::class.java).apply {
+                            putExtra("userId", currentUserId)
+                        }
+                        startActivity(intent)
+                        true
+                    }
+                    3 -> {
+                        val intent = Intent(this, ScanQrCodeActivity::class.java).apply {
+                            putExtra("userId", currentUserId)
+                        }
+                        startActivity(intent)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            popup.show()
+        }
 
         bottomNavigation.setOnItemSelectedListener { item ->
             when (item.itemId) {
@@ -132,7 +201,8 @@ class MainActivity : AppCompatActivity() {
 
         val sessionAdapter = SessionAdapter(sessionList) { session ->
             session.unreadCount = 0 // 点击进入后清除未读红点
-            openChatWindow(session.targetId, isGroup = false)
+            val isGroup = session.targetId.startsWith("group_") || session.targetId.startsWith("GROUP_") || groupCacheMap.containsKey(session.targetId)
+            openChatWindow(session.targetId, isGroup = isGroup)
         }
         rvSessionList.adapter = sessionAdapter
 
@@ -166,16 +236,39 @@ class MainActivity : AppCompatActivity() {
             }
             startActivity(intent)
         }
-        btnGroupChatsBar.setOnClickListener { showCreateGroupDialog() }
+        btnGroupChatsBar.setOnClickListener {
+            val intent = Intent(this, MyGroupsActivity::class.java).apply {
+                putExtra("userId", currentUserId)
+            }
+            startActivity(intent)
+        }
 
         // ------------------ Tab 3: 个人中心 ------------------
         viewMe = inflater.inflate(R.layout.fragment_me, flContainer, false)
+        val cardMeProfile = viewMe.findViewById<View>(R.id.card_me_profile)
         val tvMeNickname = viewMe.findViewById<TextView>(R.id.tv_me_nickname)
         val tvMeUserId = viewMe.findViewById<TextView>(R.id.tv_me_user_id)
+        val tvMeThemeTitle = viewMe.findViewById<TextView>(R.id.tv_me_theme_title)
+        val btnThemeSetting = viewMe.findViewById<View>(R.id.btn_theme_setting)
         val btnLogout = viewMe.findViewById<Button>(R.id.btn_logout)
 
         tvMeNickname.text = "IM 用户 ($currentUserId)"
-        tvMeUserId.text = "微信号: $currentUserId"
+        tvMeUserId.text = "账号: $currentUserId"
+
+        cardMeProfile.setOnClickListener {
+            val intent = Intent(this, MyProfileActivity::class.java).apply {
+                putExtra("userId", currentUserId)
+            }
+            profileLauncher.launch(intent)
+        }
+        loadMyProfileInfo()
+
+        val currentMode = org.ginger.im.client.util.ThemeManager.getCurrentMode(this)
+        tvMeThemeTitle.text = org.ginger.im.client.util.ThemeManager.getModeTitle(currentMode)
+
+        btnThemeSetting.setOnClickListener {
+            showThemeChoiceDialog(tvMeThemeTitle)
+        }
 
         btnLogout.setOnClickListener {
             ImTcpClient.disconnect("User logout")
@@ -184,20 +277,43 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showThemeChoiceDialog(tvThemeTitle: TextView) {
+        val themes = arrayOf(
+            "🌓 跟随系统 (推荐，与 Android/iOS 系统自动同步)",
+            "☀️ 清爽明亮 (浅色模式)",
+            "🌙 曜石暗黑 (深色模式)"
+        )
+        val currentMode = org.ginger.im.client.util.ThemeManager.getCurrentMode(this)
+
+        AlertDialog.Builder(this)
+            .setTitle("🎨 选择外观主题模式")
+            .setSingleChoiceItems(themes, currentMode) { dialog, which ->
+                org.ginger.im.client.util.ThemeManager.setThemeMode(this, which)
+                tvThemeTitle.text = org.ginger.im.client.util.ThemeManager.getModeTitle(which)
+                dialog.dismiss()
+                recreate() // 重建 Activity 以立即加载全新主题属性
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun showTab(index: Int) {
         flContainer.removeAllViews()
         when (index) {
             0 -> {
                 tvMainTitle.text = "Ginger IM (消息)"
+                btnQuickAdd.visibility = View.VISIBLE
                 flContainer.addView(viewChats)
             }
             1 -> {
                 tvMainTitle.text = "通讯录"
+                btnQuickAdd.visibility = View.VISIBLE
                 flContainer.addView(viewContacts)
                 fetchFriendList()
             }
             2 -> {
                 tvMainTitle.text = "我"
+                btnQuickAdd.visibility = View.GONE
                 flContainer.addView(viewMe)
             }
         }
@@ -227,6 +343,22 @@ class MainActivity : AppCompatActivity() {
             if (friendId.isNotEmpty()) {
                 ApiClient.applyFriend(AppConfig.baseUrl, currentUserId, friendId, greeting, object : ApiClient.ApiCallback<Map<String, Any>> {
                     override fun onSuccess(result: Map<String, Any>) {
+                        val applyMsg = greeting.ifEmpty { "你好，我是 $currentUserId，请求添加好友" }
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            try {
+                                val db = org.ginger.im.client.db.AppLocalDatabase.getInstance(this@MainActivity)
+                                db.messageDao().insertMessage(
+                                    org.ginger.im.client.db.LocalMessageEntity(
+                                        msgId = java.util.UUID.randomUUID().toString(),
+                                        senderId = currentUserId,
+                                        receiverId = friendId,
+                                        content = applyMsg,
+                                        isSentByMe = true,
+                                        status = 1
+                                    )
+                                )
+                            } catch (e: Exception) {}
+                        }
                         runOnUiThread {
                             Toast.makeText(this@MainActivity, "好友申请已发送，等待对方验证", Toast.LENGTH_LONG).show()
                             dialog.dismiss()
@@ -244,7 +376,7 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    // 弹出高颜值暗黑群组对话框
+    // 弹出微信 1:1 风格好友多选建群对话框
     private fun showCreateGroupDialog() {
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_create_group, null)
         val dialog = AlertDialog.Builder(this)
@@ -254,24 +386,119 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val btnClose = dialogView.findViewById<TextView>(R.id.btn_close_group_dialog)
-        val etGroupId = dialogView.findViewById<EditText>(R.id.et_dialog_group_id)
+        val etGroupName = dialogView.findViewById<EditText>(R.id.et_dialog_group_name)
+        val tvSelectCountTip = dialogView.findViewById<TextView>(R.id.tv_select_count_tip)
+        val rvSelectFriends = dialogView.findViewById<RecyclerView>(R.id.rv_dialog_select_friends)
         val btnCancel = dialogView.findViewById<Button>(R.id.btn_dialog_group_cancel)
         val btnConfirm = dialogView.findViewById<Button>(R.id.btn_dialog_group_confirm)
+
+        val selectedMembers = mutableListOf<String>()
+
+        rvSelectFriends.layoutManager = LinearLayoutManager(this)
+        rvSelectFriends.adapter = SelectFriendAdapter(friendListCache) { selectedList ->
+            selectedMembers.clear()
+            selectedMembers.addAll(selectedList)
+            tvSelectCountTip.text = "已选择 ${selectedMembers.size} 人"
+        }
 
         btnClose.setOnClickListener { dialog.dismiss() }
         btnCancel.setOnClickListener { dialog.dismiss() }
 
         btnConfirm.setOnClickListener {
-            val groupId = etGroupId.text.toString().trim()
-            if (groupId.isNotEmpty()) {
-                openChatWindow(groupId, isGroup = true)
-                dialog.dismiss()
-            } else {
-                Toast.makeText(this, "请输入群组 ID", Toast.LENGTH_SHORT).show()
+            val groupName = etGroupName.text.toString().trim()
+            if (selectedMembers.size < 2) {
+                Toast.makeText(this, "发起群聊至少需要选择 2 位好友 (含群主共 3 人以上)", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
+
+            val autoGroupId = "group_" + System.currentTimeMillis()
+            val memberList = selectedMembers.toList()
+
+            ApiClient.createGroup(AppConfig.baseUrl, autoGroupId, groupName, currentUserId, memberList, object : ApiClient.ApiCallback<Map<String, Any>> {
+                override fun onSuccess(result: Map<String, Any>) {
+                    val finalGroupId = result["groupId"]?.toString() ?: autoGroupId
+                    val finalGroupName = result["groupName"]?.toString() ?: groupName.ifEmpty { "群聊" }
+
+                    // 写入系统通知消息进本地 Room 数据库
+                    val memberNames = friendListCache.filter { memberList.contains(it.userId) }.map { it.nickname.ifEmpty { it.userId } }
+                    val invitedStr = if (memberNames.isNotEmpty()) memberNames.joinToString("、") else "新成员"
+                    val noticeText = "你邀请了 \"$invitedStr\" 加入了群聊"
+
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        try {
+                            val db = AppLocalDatabase.getInstance(this@MainActivity)
+                            db.messageDao().insertMessage(
+                                LocalMessageEntity(
+                                    msgId = java.util.UUID.randomUUID().toString(),
+                                    senderId = currentUserId,
+                                    receiverId = finalGroupId,
+                                    content = noticeText,
+                                    chatType = 1,
+                                    isSentByMe = true,
+                                    status = 1
+                                )
+                            )
+                        } catch (e: Exception) {}
+                    }
+
+                    groupCacheMap[finalGroupId] = finalGroupName
+
+                    runOnUiThread {
+                        updateSessionList(finalGroupId, noticeText, isUnread = false)
+                        Toast.makeText(this@MainActivity, "群聊【$finalGroupName】创建成功！", Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                        openChatWindow(finalGroupId, isGroup = true)
+                    }
+                }
+
+                override fun onError(errorMsg: String) {
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "建群失败: $errorMsg", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            })
         }
 
         dialog.show()
+    }
+
+    class SelectFriendAdapter(
+        private val list: List<FriendModel>,
+        private val onSelectionChanged: (List<String>) -> Unit
+    ) : RecyclerView.Adapter<SelectFriendAdapter.ViewHolder>() {
+
+        private val selectedSet = mutableSetOf<String>()
+
+        class ViewHolder(v: View) : RecyclerView.ViewHolder(v) {
+            val tvAvatar: TextView = v.findViewById(R.id.tv_select_friend_avatar)
+            val tvName: TextView = v.findViewById(R.id.tv_select_friend_name)
+            val tvId: TextView = v.findViewById(R.id.tv_select_friend_id)
+            val cbSelect: CheckBox = v.findViewById(R.id.cb_select_friend)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_select_friend, parent, false)
+            return ViewHolder(v)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val item = list[position]
+            holder.tvName.text = item.nickname.ifEmpty { item.userId }
+            holder.tvId.text = "账号: ${item.userId}"
+            holder.cbSelect.isChecked = selectedSet.contains(item.userId)
+
+            holder.itemView.setOnClickListener {
+                if (selectedSet.contains(item.userId)) {
+                    selectedSet.remove(item.userId)
+                } else {
+                    selectedSet.add(item.userId)
+                }
+                holder.cbSelect.isChecked = selectedSet.contains(item.userId)
+                onSelectionChanged(selectedSet.toList())
+            }
+        }
+
+        override fun getItemCount(): Int = list.size
     }
 
     override fun onResume() {
@@ -291,6 +518,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var friendListCache: List<FriendModel> = emptyList()
+    private val groupCacheMap = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun fetchFriendList() {
         // 1. 加载真正的双向好友列表
@@ -341,6 +569,23 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onError(errorMsg: String) {}
         })
+
+        // 3. 加载用户加入的所有群聊会话与名称
+        ApiClient.getMyGroups(AppConfig.baseUrl, currentUserId, object : ApiClient.ApiCallback<Map<String, Any>> {
+            override fun onSuccess(result: Map<String, Any>) {
+                @Suppress("UNCHECKED_CAST")
+                val groups = result["groups"] as? List<Map<String, Any>> ?: emptyList()
+                for (g in groups) {
+                    val gId = g["groupId"]?.toString() ?: ""
+                    val gName = g["groupName"]?.toString() ?: ""
+                    if (gId.isNotEmpty() && gName.isNotEmpty()) {
+                        groupCacheMap[gId] = gName
+                        updateSessionList(gId, "群聊已开启", isUnread = false)
+                    }
+                }
+            }
+            override fun onError(errorMsg: String) {}
+        })
     }
 
     private fun isUuid(str: String): Boolean {
@@ -349,39 +594,92 @@ class MainActivity : AppCompatActivity() {
         return clean.length == 32 && clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
     }
 
-    private fun updateSessionList(targetId: String, content: String, isUnread: Boolean) {
+    private fun formatWeChatTime(timestamp: Long): String {
+        if (timestamp <= 0) return "刚刚"
+        val now = System.currentTimeMillis()
+        val diff = now - timestamp
+        
+        val msgCal = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
+        val nowCal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+
+        val msgDay = msgCal.get(java.util.Calendar.DAY_OF_YEAR)
+        val msgYear = msgCal.get(java.util.Calendar.YEAR)
+        val nowDay = nowCal.get(java.util.Calendar.DAY_OF_YEAR)
+        val nowYear = nowCal.get(java.util.Calendar.YEAR)
+
+        return when {
+            msgYear == nowYear && msgDay == nowDay -> {
+                java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(timestamp))
+            }
+            msgYear == nowYear && nowDay - msgDay == 1 -> {
+                "昨天 " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(timestamp))
+            }
+            msgYear == nowYear -> {
+                java.text.SimpleDateFormat("M月d日", java.util.Locale.getDefault()).format(java.util.Date(timestamp))
+            }
+            else -> {
+                java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale.getDefault()).format(java.util.Date(timestamp))
+            }
+        }
+    }
+
+    private fun updateSessionList(targetId: String, content: String, isUnread: Boolean, timestamp: Long = System.currentTimeMillis()) {
         if (targetId.isEmpty() || targetId == currentUserId || isUuid(targetId)) return
+        val isGroup = targetId.startsWith("group_") || targetId.startsWith("GROUP_") || groupCacheMap.containsKey(targetId)
+        val timeDisplay = formatWeChatTime(timestamp)
+
         runOnUiThread {
             var session = sessionList.find { it.targetId == targetId }
             if (session != null) {
                 sessionList.remove(session)
                 session.lastMessage = content
-                session.lastTime = "刚刚"
+                session.lastTime = timeDisplay
                 if (isUnread) session.unreadCount += 1
                 sessionList.add(0, session)
             } else {
-                val friend = friendListCache.find { it.userId == targetId }
-                val initialTitle = friend?.nickname?.takeIf { it.isNotEmpty() } ?: targetId
-                val newSession = SessionModel(targetId, initialTitle, content, "刚刚", if (isUnread) 1 else 0)
+                val friend = if (!isGroup) friendListCache.find { it.userId == targetId } else null
+                val initialTitle = if (isGroup) (groupCacheMap[targetId] ?: "群聊") else (friend?.nickname?.takeIf { it.isNotEmpty() } ?: targetId)
+                val newSession = SessionModel(targetId, initialTitle, content, timeDisplay, if (isUnread) 1 else 0)
                 sessionList.add(0, newSession)
 
-                // 实时请求服务器获取该用户的真实注册用户名
-                ApiClient.getUserInfo(AppConfig.baseUrl, targetId, object : ApiClient.ApiCallback<Map<String, Any>> {
-                    override fun onSuccess(result: Map<String, Any>) {
-                        val realName = result["nickname"]?.toString() ?: result["username"]?.toString() ?: ""
-                        if (realName.isNotEmpty() && realName != targetId) {
-                            runOnUiThread {
-                                val item = sessionList.find { it.targetId == targetId }
-                                if (item != null) {
-                                    item.title = realName
-                                    val rvSessionList = viewChats.findViewById<RecyclerView>(R.id.rv_session_list)
-                                    rvSessionList.adapter?.notifyDataSetChanged()
+                if (isGroup) {
+                    // 若为群聊，实时拉取最新的真实群名称
+                    ApiClient.getGroupDetail(AppConfig.baseUrl, targetId, object : ApiClient.ApiCallback<Map<String, Any>> {
+                        override fun onSuccess(result: Map<String, Any>) {
+                            val gName = result["groupName"]?.toString() ?: ""
+                            if (gName.isNotEmpty()) {
+                                groupCacheMap[targetId] = gName
+                                runOnUiThread {
+                                    val item = sessionList.find { it.targetId == targetId }
+                                    if (item != null) {
+                                        item.title = gName
+                                        val rvSessionList = viewChats.findViewById<RecyclerView>(R.id.rv_session_list)
+                                        rvSessionList.adapter?.notifyDataSetChanged()
+                                    }
                                 }
                             }
                         }
-                    }
-                    override fun onError(errorMsg: String) {}
-                })
+                        override fun onError(errorMsg: String) {}
+                    })
+                } else {
+                    // 若为单聊好友，实时请求服务器获取真实注册用户名
+                    ApiClient.getUserInfo(AppConfig.baseUrl, targetId, object : ApiClient.ApiCallback<Map<String, Any>> {
+                        override fun onSuccess(result: Map<String, Any>) {
+                            val realName = result["nickname"]?.toString() ?: result["username"]?.toString() ?: ""
+                            if (realName.isNotEmpty() && realName != targetId) {
+                                runOnUiThread {
+                                    val item = sessionList.find { it.targetId == targetId }
+                                    if (item != null) {
+                                        item.title = realName
+                                        val rvSessionList = viewChats.findViewById<RecyclerView>(R.id.rv_session_list)
+                                        rvSessionList.adapter?.notifyDataSetChanged()
+                                    }
+                                }
+                            }
+                        }
+                        override fun onError(errorMsg: String) {}
+                    })
+                }
             }
             val rvSessionList = viewChats.findViewById<RecyclerView>(R.id.rv_session_list)
             rvSessionList.adapter?.notifyDataSetChanged()
@@ -391,9 +689,17 @@ class MainActivity : AppCompatActivity() {
     private fun updateAllSessionTitles() {
         runOnUiThread {
             for (session in sessionList) {
-                val friend = friendListCache.find { it.userId == session.targetId }
-                if (friend != null && friend.nickname.isNotEmpty()) {
-                    session.title = friend.nickname
+                val isGroup = session.targetId.startsWith("group_") || session.targetId.startsWith("GROUP_") || groupCacheMap.containsKey(session.targetId)
+                if (isGroup) {
+                    val gName = groupCacheMap[session.targetId]
+                    if (gName != null && gName.isNotEmpty()) {
+                        session.title = gName
+                    }
+                } else {
+                    val friend = friendListCache.find { it.userId == session.targetId }
+                    if (friend != null && friend.nickname.isNotEmpty()) {
+                        session.title = friend.nickname
+                    }
                 }
             }
             val rvSessionList = viewChats.findViewById<RecyclerView>(R.id.rv_session_list)
@@ -406,14 +712,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openChatWindow(targetId: String, isGroup: Boolean) {
-        val friend = friendListCache.find { it.userId == targetId }
-        val rawTitle = friend?.nickname?.takeIf { it.isNotEmpty() } ?: targetId
+        val isGroupSession = isGroup || targetId.startsWith("group_") || targetId.startsWith("GROUP_") || groupCacheMap.containsKey(targetId)
+        val friend = if (!isGroupSession) friendListCache.find { it.userId == targetId } else null
+        val rawTitle = if (isGroupSession) (groupCacheMap[targetId] ?: "群聊") else (friend?.nickname?.takeIf { it.isNotEmpty() } ?: targetId)
         val cleanTitle = formatDisplayName(rawTitle)
         val intent = Intent(this, ChatActivity::class.java).apply {
             putExtra("userId", currentUserId)
             putExtra("targetId", targetId)
-            putExtra("isGroup", isGroup)
-            putExtra("chatType", if (isGroup) 1 else 0)
+            putExtra("isGroup", isGroupSession)
+            putExtra("chatType", if (isGroupSession) 1 else 0)
             putExtra("title", cleanTitle)
         }
         startActivity(intent)

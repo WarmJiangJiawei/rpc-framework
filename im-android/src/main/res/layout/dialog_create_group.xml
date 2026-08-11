@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/bg_card_rounded"
-    android:padding="24dp">
+    android:padding="20dp">
 
     <!-- 顶部标题栏 -->
     <RelativeLayout
@@ -15,7 +15,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="加入 / 新建群聊"
+            android:text="发起群聊"
             android:textColor="@color/text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -31,43 +31,63 @@
             android:padding="4dp" />
     </RelativeLayout>
 
-    <!-- 示意 Icon -->
-    <FrameLayout
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@drawable/bg_wechat_btn"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="20dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="👥"
-            android:textSize="28sp" />
-    </FrameLayout>
-
-    <!-- 输入框 -->
+    <!-- 群聊名称输入框 -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="群组 ID (Group ID)"
+        android:text="群聊名称"
         android:textColor="@color/text_secondary"
         android:textSize="12sp"
         android:layout_marginBottom="6dp" />
 
     <EditText
-        android:id="@+id/et_dialog_group_id"
+        android:id="@+id/et_dialog_group_name"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="44dp"
         android:background="@drawable/bg_input_box"
-        android:hint="输入或自定义群 ID (例: group_101)"
+        android:hint="请输入群名称 (留空自动生成)"
         android:textColorHint="@color/text_muted"
         android:textColor="@color/text_primary"
         android:paddingHorizontal="14dp"
         android:textSize="14sp"
-        android:singleLine="true"
-        android:layout_marginBottom="24dp" />
+        android:inputType="text"
+        android:maxLines="1"
+        android:imeOptions="actionNext"
+        android:layout_marginBottom="14dp" />
+
+    <!-- 选择联系人标题与已选提示 -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="选择要添加的好友"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_select_count_tip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:text="已选择 0 人"
+            android:textColor="@color/primary_blue"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </RelativeLayout>
+
+    <!-- 好友多选列表 RecyclerView -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_dialog_select_friends"
+        android:layout_width="match_parent"
+        android:layout_height="180dp"
+        android:background="@drawable/bg_input_box"
+        android:padding="4dp"
+        android:scrollbars="vertical"
+        android:layout_marginBottom="20dp" />
 
     <!-- 底部按钮区 -->
     <LinearLayout
@@ -90,7 +110,7 @@
             android:layout_width="0dp"
             android:layout_height="46dp"
             android:layout_weight="1.5"
-            android:text="进入群聊"
+            android:text="完成创建"
             android:textColor="@color/white"
             android:backgroundTint="@color/primary_blue"
             android:textSize="14sp"
