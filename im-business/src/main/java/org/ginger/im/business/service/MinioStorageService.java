@@ -27,6 +27,8 @@ import java.util.UUID;
 @Service
 public class MinioStorageService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MinioStorageService.class);
+
     @Autowired
     private MinioProperties minioProperties;
 

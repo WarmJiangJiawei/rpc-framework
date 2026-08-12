@@ -20,11 +20,16 @@ import java.util.*;
 @RequestMapping("/api/business")
 public class IMMessageController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(IMMessageController.class);
+
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
 
     @Autowired(required = false)
     private MessageStorageCoordinator messageStorageCoordinator;
+
+    @Autowired(required = false)
+    private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
 
     @Autowired(required = false)
     private org.ginger.im.business.service.RedisRecentMessageService recentMessageService;
@@ -155,6 +160,35 @@ public class IMMessageController {
         return Collections.emptyList();
     }
 
+    /**
+     * 跨节点转发失败时的脏路由主动擦除与消息降级落盘自愈
+     */
+    @PostMapping("/route/handle-failure")
+    public Map<String, Object> handleRouteFailure(
+            @RequestParam("targetUserId") String targetUserId,
+            @RequestBody(required = false) IMProtocol message) {
+
+        Map<String, Object> response = new HashMap<>();
+        log.warn("[HA Self-Healing] Target user [{}] forward failed. Active route invalidation triggered!", targetUserId);
+
+        // 1. 擦除 Redis 里的脏路由
+        if (stringRedisTemplate != null) {
+            stringRedisTemplate.delete("im:route:" + targetUserId);
+            log.info("[HA Self-Healing] Successfully erased stale route key 'im:route:{}' from Redis", targetUserId);
+        }
+
+        // 2. 消息降级落盘存 MySQL & 入队 Redis 离线表
+        if (message != null) {
+            sendMessage(message);
+            storeOfflineMessage(message);
+        }
+
+        response.put("success", true);
+        response.put("healed", true);
+        response.put("message", "Route invalidated and message fallback to MySQL & offline queue");
+        return response;
+    }
+
     private synchronized void ensureMessageTableExists() {
         if (jdbcTemplate == null) return;
         try {
@@ -178,9 +212,6 @@ public class IMMessageController {
 
     @Autowired(required = false)
     private org.ginger.im.storage.repository.ConversationRepository conversationRepository;
-
-    @Autowired(required = false)
-    private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
 
     /**
      * 1. 消息撤回 (2 分钟合法性拦截)

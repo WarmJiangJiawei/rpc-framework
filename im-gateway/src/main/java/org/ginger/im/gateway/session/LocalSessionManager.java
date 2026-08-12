@@ -37,6 +37,9 @@ public class LocalSessionManager {
             oldChannel.close(); // 踢掉旧连接，确保单点登录或连接独占性
         }
         
+        // 绑定在线路由 (52025 端口)
+        org.ginger.im.gateway.route.RedisRouteManager.getInstance().registerUserRoute(userId, 52025);
+
         log.info("[SessionManager] User [{}] registered on local session mapping. Total local online users: {}", 
                 userId, sessionMap.size());
     }
@@ -49,6 +52,7 @@ public class LocalSessionManager {
         
         Channel channel = sessionMap.remove(userId);
         if (channel != null) {
+            org.ginger.im.gateway.route.RedisRouteManager.getInstance().removeUserRoute(userId);
             log.info("[SessionManager] User [{}] unregistered from local session mapping. Remaining local online: {}", 
                     userId, sessionMap.size());
         }

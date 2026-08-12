@@ -136,6 +136,44 @@ public class RedisRouteManager {
     }
 
     /**
+     * 1. 网关节点存活心跳续约 (SET EX 30)，防止节点突发宕机后残留僵尸网关信息
+     */
+    public void registerGatewayHeartbeat(int port) {
+        if (redisClient == null) return;
+        try (StatefulRedisConnection<String, String> connection = redisClient.connect()) {
+            String key = "im:gateway:127.0.0.1:" + port;
+            connection.sync().setex(key, 30, String.valueOf(System.currentTimeMillis()));
+        } catch (Exception e) {
+            log.warn("[RouteManager] Gateway heartbeat renew failed: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 2. 绑定用户路由到当前网关 (SET EX 60)，心跳时自动刷新 TTL
+     */
+    public void registerUserRoute(String userId, int gatewayPort) {
+        if (redisClient == null || userId == null) return;
+        try (StatefulRedisConnection<String, String> connection = redisClient.connect()) {
+            connection.sync().setex("im:route:" + userId, 60, "127.0.0.1:" + gatewayPort);
+        } catch (Exception e) {
+            log.warn("[RouteManager] Failed to register user route in Redis: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 3. 擦除指定用户的在线路由 key (脏路由防护与主动自愈)
+     */
+    public void removeUserRoute(String userId) {
+        if (redisClient == null || userId == null) return;
+        try (StatefulRedisConnection<String, String> connection = redisClient.connect()) {
+            connection.sync().del("im:route:" + userId);
+            log.info("[RouteManager] Active self-healing: Erased stale user route key [im:route:{}]", userId);
+        } catch (Exception e) {
+            log.warn("[RouteManager] Failed to remove user route in Redis: {}", e.getMessage());
+        }
+    }
+
+    /**
      * 发布路由广播消息到 Redis 信道中
      */
     public void publishRoute(String targetUserId, ImProtocolMessage msg) {

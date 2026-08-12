@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class RedisRecentMessageService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RedisRecentMessageService.class);
+
     @Autowired(required = false)
     private StringRedisTemplate redisTemplate;
 

@@ -21,10 +21,12 @@ import java.util.Map;
 @RequestMapping("/api/business/risk")
 public class RiskControlController {
 
-    @Data
     public static class MessageAuditRequest {
         @RiskField
         private String content;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
     }
 
     /**

@@ -20,6 +20,8 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class ImMessageKafkaConsumer {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ImMessageKafkaConsumer.class);
+
     @Autowired
     private RedisRecentMessageService recentMessageService;
 

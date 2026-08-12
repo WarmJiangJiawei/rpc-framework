@@ -23,6 +23,8 @@ import java.util.*;
 @RequestMapping("/api/business/group")
 public class GroupController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GroupController.class);
+
     @Autowired
     private GroupRepository groupRepository;
 
@@ -94,12 +96,20 @@ public class GroupController {
     /**
      * 1. 创建群组
      */
-    @lombok.Data
     public static class CreateGroupRequest {
         private String groupId;
         private String ownerId;
         private String groupName;
         private List<String> initialMembers;
+
+        public String getGroupId() { return groupId; }
+        public void setGroupId(String groupId) { this.groupId = groupId; }
+        public String getOwnerId() { return ownerId; }
+        public void setOwnerId(String ownerId) { this.ownerId = ownerId; }
+        public String getGroupName() { return groupName; }
+        public void setGroupName(String groupName) { this.groupName = groupName; }
+        public List<String> getInitialMembers() { return initialMembers; }
+        public void setInitialMembers(List<String> initialMembers) { this.initialMembers = initialMembers; }
     }
 
     /**

@@ -25,6 +25,8 @@ import java.util.stream.Collectors;
 @CrossOrigin(origins = "*")
 public class StickerController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(StickerController.class);
+
     @Autowired
     private StickerPackRepository stickerPackRepository;
 

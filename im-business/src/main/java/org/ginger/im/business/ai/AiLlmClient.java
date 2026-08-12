@@ -21,6 +21,8 @@ import java.util.List;
 @Slf4j
 public class AiLlmClient {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AiLlmClient.class);
+
     @org.springframework.beans.factory.annotation.Value("${im.ai.llm.api-url:https://api.deepseek.com/chat/completions}")
     private String apiUrl;
 
