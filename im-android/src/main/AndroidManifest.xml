@@ -99,7 +99,35 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <!-- 13. 系统通用设置 Activity -->
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 14. 聊天文件与媒体归档中心 Activity -->
+        <activity
+            android:name=".ui.FileBoxActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 15. 全局高级搜索 Activity -->
+        <activity
+            android:name=".ui.SearchGlobalActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 16. 系统通知与广播中心 Activity -->
+        <activity
+            android:name=".ui.SystemNoticeActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 17. 在线表情包商城与管理 Activity -->
+        <activity
+            android:name=".ui.StickerStoreActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
-
-
 </manifest>

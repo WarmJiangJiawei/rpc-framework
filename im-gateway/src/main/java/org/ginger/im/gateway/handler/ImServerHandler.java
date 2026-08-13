@@ -212,7 +212,8 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
 
         log.info("[ImServerHandler] User [{}] requested offline message sync (lastSeqId={})", userId, lastSeqId);
 
-        String url = "http://localhost:8081/api/business/message/offline/pull?receiverId=" + userId + "&lastSeqId=" + lastSeqId;
+        String baseUrl = System.getProperty("im.business.base-url", "http://localhost:8081");
+        String url = baseUrl + "/api/business/message/offline/pull?receiverId=" + userId + "&lastSeqId=" + lastSeqId;
         java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
                 .uri(java.net.URI.create(url))
                 .GET()
@@ -286,8 +287,9 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
             }
 
             // 2. 备用逻辑：调用远程 HTTP 校验接口核对自定义 Token
+            String baseUrl = System.getProperty("im.business.base-url", "http://localhost:8081");
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://localhost:8081/api/business/user/verify-token?token=" + token))
+                    .uri(java.net.URI.create(baseUrl + "/api/business/user/verify-token?token=" + token))
                     .GET()
                     .build();
 
@@ -354,8 +356,9 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
     private void handleRecallRequest(ChannelHandlerContext ctx, ImProtocolMessage msg, String userId, String payloadText) {
         log.info("[ImServerHandler] Processing Recall command (0x0C) from user [{}]", userId);
         try {
+            String baseUrl = System.getProperty("im.business.base-url", "http://localhost:8081");
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://localhost:8081/api/business/message/recall"))
+                    .uri(java.net.URI.create(baseUrl + "/api/business/message/recall"))
                     .header("Content-Type", "application/json")
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payloadText))
                     .build();
@@ -396,8 +399,9 @@ public class ImServerHandler extends SimpleChannelInboundHandler<ImProtocolMessa
     private void handleReadAckRequest(ChannelHandlerContext ctx, ImProtocolMessage msg, String userId, String payloadText) {
         log.info("[ImServerHandler] Processing Read ACK command (0x0D) from user [{}]", userId);
         try {
+            String baseUrl = System.getProperty("im.business.base-url", "http://localhost:8081");
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://localhost:8081/api/business/message/read-ack"))
+                    .uri(java.net.URI.create(baseUrl + "/api/business/message/read-ack"))
                     .header("Content-Type", "application/json")
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofString(payloadText))
                     .build();

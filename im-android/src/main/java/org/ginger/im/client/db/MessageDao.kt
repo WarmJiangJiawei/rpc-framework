@@ -66,5 +66,14 @@ interface MessageDao {
      */
     @Query("SELECT * FROM local_messages ORDER BY timestamp DESC")
     fun getAllMessages(): LiveData<List<LocalMessageEntity>>
+
+    /**
+     * 全局聊天记录全文搜索（按关键字匹配消息内容）
+     */
+    @Query("SELECT * FROM local_messages WHERE content LIKE '%' || :query || '%' ORDER BY timestamp DESC")
+    fun searchLocalMessages(query: String): LiveData<List<LocalMessageEntity>>
+
+    @Query("SELECT * FROM local_messages WHERE content LIKE '%' || :query || '%' ORDER BY timestamp DESC")
+    suspend fun searchRawLocalMessages(query: String): List<LocalMessageEntity>
 }
 

@@ -23,7 +23,8 @@ import java.util.concurrent.*;
 @Service
 public class ClickhouseChatStorage {
 
-    private final String url = "jdbc:ch://localhost:8123/default";
+    @org.springframework.beans.factory.annotation.Value("${spring.clickhouse.url:jdbc:ch://localhost:8123/default}")
+    private String url;
     
     // 内存缓冲区队列 (背压上限 50,000 条数据)
     private final BlockingQueue<IMProtocol> bufferQueue = new LinkedBlockingQueue<>(50000);

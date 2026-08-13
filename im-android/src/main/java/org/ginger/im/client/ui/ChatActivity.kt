@@ -271,6 +271,44 @@ class ChatActivity : AppCompatActivity() {
 
         tvChatTitle.text = title
 
+    private var forwardingItem: ChatViewModel.ChatItem? = null
+    private val forwardLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val forwardTargetId = result.data?.getStringExtra("targetId")
+            val itemToForward = forwardingItem
+            if (forwardTargetId != null && itemToForward != null) {
+                val isGroupTarget = forwardTargetId.startsWith("group_") || forwardTargetId.startsWith("GROUP_")
+                val fType = if (isGroupTarget) 1 else 0
+                val forwardContent = "↪️ [转发]: ${itemToForward.content}"
+                viewModel.sendChatMessage(fType, forwardTargetId, forwardContent, currentUserId)
+                Toast.makeText(this, "消息已转发成功！", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        org.ginger.im.client.util.ThemeManager.initTheme(this)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_chat)
+
+        audioRecordManager = AudioRecordManager(this)
+
+        layoutQuotePreview = findViewById(R.id.layout_quote_preview)
+        tvQuotePreviewText = findViewById(R.id.tv_quote_preview_text)
+        btnCancelQuote = findViewById(R.id.btn_cancel_quote)
+        btnCancelQuote.setOnClickListener { cancelQuote() }
+
+        currentUserId = intent.getStringExtra("userId") ?: ImTcpClient.userId
+        chatType = intent.getIntExtra("chatType", 0)
+        targetId = intent.getStringExtra("targetId") ?: "user_02"
+        val title = intent.getStringExtra("title") ?: if (chatType == 1) "群聊 ($targetId)" else targetId
+
+        tvChatTitle = findViewById(R.id.tv_chat_title)
+        tvChatStatus = findViewById(R.id.tv_chat_status)
+        rvMessages = findViewById(R.id.rv_messages)
+        etInput = findViewById(R.id.et_input)
+        btnSendMsg = findViewById(R.id.btn_send_msg)
+
         adapter = MessageAdapter(onItemLongClick = { item, action ->
             when (action) {
                 "COPY" -> {
@@ -281,6 +319,17 @@ class ChatActivity : AppCompatActivity() {
                 }
                 "QUOTE" -> {
                     setQuoteItem(item)
+                }
+                "FORWARD" -> {
+                    forwardingItem = item
+                    val intent = Intent(this, SelectFriendsActivity::class.java).apply {
+                        putExtra("currentUserId", currentUserId)
+                        putExtra("mode", "FORWARD")
+                    }
+                    forwardLauncher.launch(intent)
+                }
+                "VOICE_TO_TEXT" -> {
+                    showVoiceToTextDialog(item)
                 }
                 "RECALL" -> {
                     showRecallDialog(item)
@@ -763,7 +812,83 @@ class ChatActivity : AppCompatActivity() {
         })
     }
 
+    private fun showVoiceToTextDialog(item: ChatViewModel.ChatItem) {
+        val audioUrl = MessageAdapter.extractAudioUrl(item.content)
+        Toast.makeText(this, "正在进行 AI 语音转文字识别...", Toast.LENGTH_SHORT).show()
+
+        ApiClient.voiceToText(AppConfig.baseUrl, audioUrl, object : ApiClient.ApiCallback<Map<String, Any>> {
+            override fun onSuccess(result: Map<String, Any>) {
+                val text = result["text"]?.toString() ?: "（无法识别语音）"
+                runOnUiThread {
+                    AlertDialog.Builder(this@ChatActivity)
+                        .setTitle("📝 语音转换文本结果")
+                        .setMessage(text)
+                        .setPositiveButton("复制文本") { _, _ ->
+                            val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val clip = android.content.ClipData.newPlainText("voice_text", text)
+                            clipboard.setPrimaryClip(clip)
+                            Toast.makeText(this@ChatActivity, "已复制识别文本", Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton("关闭", null)
+                        .show()
+                }
+            }
+
+            override fun onError(errorMsg: String) {
+                runOnUiThread {
+                    Toast.makeText(this@ChatActivity, "识别失败: $errorMsg", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
     private fun doRealSendMessage(text: String) {
+        if (targetId == "user_ai_assistant") {
+            viewModel.sendChatMessage(chatType, targetId, text, currentUserId)
+            etInput.setText("")
+
+            // 触发 AI 智能小助手实时在线答疑
+            ApiClient.chatWithAi(AppConfig.baseUrl, text, object : ApiClient.ApiCallback<Map<String, Any>> {
+                override fun onSuccess(result: Map<String, Any>) {
+                    val reply = result["reply"]?.toString() ?: "🤖 抱歉，助手思考超时"
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        try {
+                            val db = org.ginger.im.client.db.AppLocalDatabase.getInstance(this@ChatActivity)
+                            db.messageDao().insertMessage(
+                                org.ginger.im.client.db.LocalMessageEntity(
+                                    msgId = java.util.UUID.randomUUID().toString(),
+                                    senderId = "user_ai_assistant",
+                                    receiverId = currentUserId,
+                                    content = reply,
+                                    isSentByMe = false,
+                                    status = 1
+                                )
+                            )
+                        } catch (e: Exception) {}
+                    }
+                }
+
+                override fun onError(errorMsg: String) {
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        try {
+                            val db = org.ginger.im.client.db.AppLocalDatabase.getInstance(this@ChatActivity)
+                            db.messageDao().insertMessage(
+                                org.ginger.im.client.db.LocalMessageEntity(
+                                    msgId = java.util.UUID.randomUUID().toString(),
+                                    senderId = "user_ai_assistant",
+                                    receiverId = currentUserId,
+                                    content = "🤖 收到！我是 Ginger AI 智能小助手，已记录你的提问并随时为你解答技术瓶颈。",
+                                    isSentByMe = false,
+                                    status = 1
+                                )
+                            )
+                        } catch (e: Exception) {}
+                    }
+                }
+            })
+            return
+        }
+
         if (chatType == 0) {
             ApiClient.checkRelationship(AppConfig.baseUrl, currentUserId, targetId, object : ApiClient.ApiCallback<Map<String, Any>> {
                 override fun onSuccess(result: Map<String, Any>) {

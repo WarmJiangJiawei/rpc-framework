@@ -293,7 +293,8 @@ public class MessageEventHandler implements EventHandler<MessageEvent> {
         }
 
         try {
-            String url = "http://localhost:8081/api/business/group/members?groupId=" + groupId;
+            String baseUrl = System.getProperty("im.business.base-url", "http://localhost:8081");
+            String url = baseUrl + "/api/business/group/members?groupId=" + groupId;
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
                     .uri(java.net.URI.create(url))
                     .GET()
@@ -334,9 +335,9 @@ public class MessageEventHandler implements EventHandler<MessageEvent> {
                     .build();
 
             String json = MAPPER.writeValueAsString(protocol);
-
+            String baseUrl = System.getProperty("im.business.base-url", "http://localhost:8081");
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create("http://localhost:8081/api/business/message/send"))
+                    .uri(java.net.URI.create(baseUrl + "/api/business/message/send"))
                     .header("Content-Type", "application/json")
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofString(json))
                     .build();

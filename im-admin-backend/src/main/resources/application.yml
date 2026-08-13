@@ -7,17 +7,20 @@ spring:
   application:
     name: im-admin-backend
   cloud:
+    compatibility-verifier:
+      enabled: false
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_SERVER_ADDR:103.236.98.220:8848}
         namespace: public
         group: DEFAULT_GROUP
+        register-enabled: ${NACOS_REGISTER_ENABLED:false}
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://103.236.98.220:40332/im?useUNICODE=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: root
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://103.236.98.220:40332/im?useUNICODE=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:root}
 
   jpa:
     hibernate:
@@ -29,9 +32,14 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
   data:
     redis:
-      host: 103.236.98.220
-      port: 49996
+      host: ${SPRING_REDIS_HOST:103.236.98.220}
+      port: ${SPRING_REDIS_PORT:49996}
+      password: ${SPRING_REDIS_PASSWORD:}
       timeout: 2000ms
+
+im:
+  gateway:
+    kick-url: ${IM_GATEWAY_KICK_URL:http://localhost:52026/kick}
 
 logging:
   level:

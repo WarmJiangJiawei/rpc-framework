@@ -10,14 +10,24 @@ spring:
   application:
     name: im-gateway
   cloud:
+    compatibility-verifier:
+      enabled: false
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_SERVER_ADDR:103.236.98.220:8848}
         namespace: public
         group: DEFAULT_GROUP
+        register-enabled: ${NACOS_REGISTER_ENABLED:false}
   data:
     redis:
-      host: 103.236.98.220
-      port: 49996
-      password: ""
+      host: ${SPRING_REDIS_HOST:103.236.98.220}
+      port: ${SPRING_REDIS_PORT:49996}
+      password: ${SPRING_REDIS_PASSWORD:}
       timeout: 2000ms
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:103.236.98.220:9092}
+
+# IM 内部服务拆分解耦 HTTP 核心业务地址
+im:
+  business:
+    base-url: ${IM_BUSINESS_BASE_URL:http://localhost:8081}

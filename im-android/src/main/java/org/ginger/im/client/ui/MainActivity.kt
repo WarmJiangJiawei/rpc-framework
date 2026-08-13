@@ -196,28 +196,54 @@ class MainActivity : AppCompatActivity() {
         val rvSessionList = viewChats.findViewById<RecyclerView>(R.id.rv_session_list)
         rvSessionList.layoutManager = LinearLayoutManager(this)
 
-        // 初始化默认模拟会话
+        // 1. 初始化永久置顶的 AI 智能小助手会话
+        sessionList.add(SessionModel("user_ai_assistant", "🤖 Ginger AI 智能小助手", "你好！我是你的专属 AI 智能助理，随时为你解答技术问题与提炼总结 🚀", "刚刚", unreadCount = 0, isPinned = true))
+        // 2. 初始化默认模拟测试会话
         sessionList.add(SessionModel("user_02", "Ginger系统测试机器人", "你好，即时通讯接入成功！", "17:05", unreadCount = 1))
 
-        val sessionAdapter = SessionAdapter(sessionList) { session ->
-            session.unreadCount = 0 // 点击进入后清除未读红点
-            val isGroup = session.targetId.startsWith("group_") || session.targetId.startsWith("GROUP_") || groupCacheMap.containsKey(session.targetId)
-            openChatWindow(session.targetId, isGroup = isGroup)
-        }
+        val sessionAdapter = SessionAdapter(sessionList,
+            onClick = { session ->
+                session.unreadCount = 0 // 点击进入后清除未读红点
+                val isGroup = session.targetId.startsWith("group_") || session.targetId.startsWith("GROUP_") || groupCacheMap.containsKey(session.targetId)
+                openChatWindow(session.targetId, isGroup = isGroup)
+            },
+            onLongClick = { session ->
+                showSessionActionMenu(session)
+            }
+        )
         rvSessionList.adapter = sessionAdapter
 
-        // 搜索框过滤会话/联系人
+        // 全局搜索框：同时过滤会话标题与 Room 本地全量聊天记录
         etSearchChats.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 val keyword = s.toString().trim()
                 if (keyword.isEmpty()) {
-                    sessionAdapter.updateData(sessionList)
+                    sortAndRefreshSessions()
                 } else {
-                    val filtered = sessionList.filter {
-                        it.title.contains(keyword, ignoreCase = true) || it.lastMessage.contains(keyword, ignoreCase = true)
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        try {
+                            val db = AppLocalDatabase.getInstance(this@MainActivity)
+                            val matchedMsgs = db.messageDao().searchRawLocalMessages(keyword)
+                            val matchedTargetIds = matchedMsgs.map { if (it.senderId == currentUserId) it.receiverId else it.senderId }.toSet()
+
+                            val filtered = sessionList.filter {
+                                it.title.contains(keyword, ignoreCase = true) ||
+                                it.lastMessage.contains(keyword, ignoreCase = true) ||
+                                matchedTargetIds.contains(it.targetId)
+                            }
+                            runOnUiThread {
+                                sessionAdapter.updateData(filtered)
+                            }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                val filtered = sessionList.filter {
+                                    it.title.contains(keyword, ignoreCase = true) || it.lastMessage.contains(keyword, ignoreCase = true)
+                                }
+                                sessionAdapter.updateData(filtered)
+                            }
+                        }
                     }
-                    sessionAdapter.updateData(filtered)
                 }
             }
             override fun afterTextChanged(s: Editable?) {}
@@ -251,6 +277,25 @@ class MainActivity : AppCompatActivity() {
         val tvMeThemeTitle = viewMe.findViewById<TextView>(R.id.tv_me_theme_title)
         val btnThemeSetting = viewMe.findViewById<View>(R.id.btn_theme_setting)
         val btnLogout = viewMe.findViewById<Button>(R.id.btn_logout)
+
+        try {
+            val btnFileBox = viewMe.findViewById<View>(R.id.btn_file_box)
+            btnFileBox?.setOnClickListener {
+                startActivity(Intent(this, FileBoxActivity::class.java).apply { putExtra("currentUserId", currentUserId) })
+            }
+            val btnSystemNotice = viewMe.findViewById<View>(R.id.btn_system_notice)
+            btnSystemNotice?.setOnClickListener {
+                startActivity(Intent(this, SystemNoticeActivity::class.java).apply { putExtra("currentUserId", currentUserId) })
+            }
+            val btnStickerStore = viewMe.findViewById<View>(R.id.btn_sticker_store)
+            btnStickerStore?.setOnClickListener {
+                startActivity(Intent(this, StickerStoreActivity::class.java).apply { putExtra("currentUserId", currentUserId) })
+            }
+            val btnSettings = viewMe.findViewById<View>(R.id.btn_settings)
+            btnSettings?.setOnClickListener {
+                startActivity(Intent(this, SettingsActivity::class.java).apply { putExtra("currentUserId", currentUserId) })
+            }
+        } catch (e: Exception) {}
 
         tvMeNickname.text = "IM 用户 ($currentUserId)"
         tvMeUserId.text = "账号: $currentUserId"
@@ -726,6 +771,49 @@ class MainActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
+    private fun showSessionActionMenu(session: SessionModel) {
+        val pinTitle = if (session.isPinned) "📌 取消置顶" else "📌 置顶会话"
+        val muteTitle = if (session.isMuted) "🔔 允许通知" else "🔕 消息免打扰"
+        val options = arrayOf(pinTitle, muteTitle, "🗑️ 删除会话")
+
+        AlertDialog.Builder(this)
+            .setTitle(session.title)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        session.isPinned = !session.isPinned
+                        sortAndRefreshSessions()
+                        Toast.makeText(this, if (session.isPinned) "已置顶" else "已取消置顶", Toast.LENGTH_SHORT).show()
+                    }
+                    1 -> {
+                        session.isMuted = !session.isMuted
+                        sortAndRefreshSessions()
+                        Toast.makeText(this, if (session.isMuted) "已设为免打扰" else "已恢复允许通知", Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> {
+                        sessionList.remove(session)
+                        sortAndRefreshSessions()
+                        Toast.makeText(this, "会话已删除", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun sortAndRefreshSessions() {
+        runOnUiThread {
+            sessionList.sortWith(Comparator { s1, s2 ->
+                when {
+                    s1.isPinned && !s2.isPinned -> -1
+                    !s1.isPinned && s2.isPinned -> 1
+                    else -> 0
+                }
+            })
+            val rvSessionList = viewChats.findViewById<RecyclerView>(R.id.rv_session_list)
+            (rvSessionList.adapter as? SessionAdapter)?.updateData(sessionList.toList())
+        }
+    }
+
     // ------------------ 数据模型与 Adapter ------------------
 
     data class SessionModel(
@@ -733,7 +821,9 @@ class MainActivity : AppCompatActivity() {
         var title: String,
         var lastMessage: String,
         var lastTime: String,
-        var unreadCount: Int = 0
+        var unreadCount: Int = 0,
+        var isPinned: Boolean = false,
+        var isMuted: Boolean = false
     )
 
     data class FriendModel(
@@ -744,7 +834,8 @@ class MainActivity : AppCompatActivity() {
 
     class SessionAdapter(
         private var items: List<SessionModel>,
-        private val onClick: (SessionModel) -> Unit
+        private val onClick: (SessionModel) -> Unit,
+        private val onLongClick: (SessionModel) -> Unit
     ) : RecyclerView.Adapter<SessionAdapter.ViewHolder>() {
 
         class ViewHolder(v: View) : RecyclerView.ViewHolder(v) {
@@ -766,11 +857,12 @@ class MainActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val item = items[position]
-            holder.tvTitle.text = item.title
+            val displayTitle = (if (item.isPinned) "📌 " else "") + item.title + (if (item.isMuted) " 🔕" else "")
+            holder.tvTitle.text = displayTitle
             holder.tvLastMsg.text = item.lastMessage
             holder.tvLastTime.text = item.lastTime
 
-            if (item.unreadCount > 0) {
+            if (item.unreadCount > 0 && !item.isMuted) {
                 holder.tvUnreadBadge.visibility = View.VISIBLE
                 holder.tvUnreadBadge.text = item.unreadCount.toString()
             } else {
@@ -778,6 +870,10 @@ class MainActivity : AppCompatActivity() {
             }
 
             holder.itemView.setOnClickListener { onClick(item) }
+            holder.itemView.setOnLongClickListener {
+                onLongClick(item)
+                true
+            }
         }
 
         override fun getItemCount(): Int = items.size

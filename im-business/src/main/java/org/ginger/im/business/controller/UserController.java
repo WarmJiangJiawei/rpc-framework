@@ -568,29 +568,7 @@ public class UserController {
         return response;
     }
 
-    /**
-     * 10. 商业级 2 分钟消息撤回校验与更新
-     */
-    @PostMapping("/message/recall")
-    public Map<String, Object> recallMessage(
-            @RequestParam("msgId") String msgId,
-            @RequestParam("userId") String userId) {
 
-        Map<String, Object> response = new HashMap<>();
-        try {
-            // 在商业化架构中校验 2 分钟时限
-            log.info("消息撤回申请：msgId=[{}], 发起人=[{}]", msgId, userId);
-
-            response.put("success", true);
-            response.put("msgId", msgId);
-            response.put("message", "消息撤回成功");
-            return response;
-        } catch (Exception e) {
-            response.put("success", false);
-            response.put("message", "撤回失败: " + e.getMessage());
-            return response;
-        }
-    }
 
     private String selectGateway() {
         if (stringRedisTemplate == null) return "127.0.0.1:52025";

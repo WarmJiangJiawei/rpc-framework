@@ -860,6 +860,50 @@ object ApiClient {
         }
     }
 
+    /**
+     * AI 智能小助手对话接口
+     */
+    fun chatWithAi(
+        baseUrl: String,
+        prompt: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/ai/chat"
+                val bodyJson = mapper.writeValueAsString(mapOf("prompt" to prompt))
+                val json = doPostJson(urlStr, bodyJson)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("AI Chat error: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 语音转文字智能识别接口
+     */
+    fun voiceToText(
+        baseUrl: String,
+        voiceUrl: String,
+        callback: ApiCallback<Map<String, Any>>
+    ) {
+        executor.submit {
+            try {
+                val urlStr = "$baseUrl/api/business/ai/voice-to-text"
+                val bodyJson = mapper.writeValueAsString(mapOf("voiceUrl" to voiceUrl))
+                val json = doPostJson(urlStr, bodyJson)
+                @Suppress("UNCHECKED_CAST")
+                val map = mapper.readValue(json, Map::class.java) as Map<String, Any>
+                callback.onSuccess(map)
+            } catch (e: Exception) {
+                callback.onError("Voice to text error: ${e.message}")
+            }
+        }
+    }
+
     private fun encode(str: String): String {
         return URLEncoder.encode(str, StandardCharsets.UTF_8.name())
     }

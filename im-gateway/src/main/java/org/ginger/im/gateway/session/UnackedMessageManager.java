@@ -153,8 +153,9 @@ public class UnackedMessageManager {
     private void dispatchToOfflineStore(IMProtocol msg) {
         try {
             String json = MAPPER.writeValueAsString(msg);
+            String baseUrl = System.getProperty("im.business.base-url", "http://localhost:8081");
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("http://localhost:8081/api/business/message/offline/store"))
+                    .uri(URI.create(baseUrl + "/api/business/message/offline/store"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();

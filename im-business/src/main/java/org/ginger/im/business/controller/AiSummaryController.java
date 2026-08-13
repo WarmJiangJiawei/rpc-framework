@@ -107,4 +107,31 @@ public class AiSummaryController {
             return response;
         }
     }
+
+    /**
+     * AI 智能小助手实时对话 REST API
+     */
+    @PostMapping("/chat")
+    public Map<String, Object> chatWithAi(@RequestBody Map<String, String> body) {
+        Map<String, Object> res = new HashMap<>();
+        String prompt = body.getOrDefault("prompt", "");
+        String reply = aiLlmClient.chatWithAi(prompt);
+        res.put("success", true);
+        res.put("reply", reply);
+        res.put("timestamp", System.currentTimeMillis());
+        return res;
+    }
+
+    /**
+     * 语音转文字智能识别 REST API
+     */
+    @PostMapping("/voice-to-text")
+    public Map<String, Object> voiceToText(@RequestBody Map<String, String> body) {
+        Map<String, Object> res = new HashMap<>();
+        String voiceUrl = body.getOrDefault("voiceUrl", "");
+        String text = aiLlmClient.transcribeVoice(voiceUrl);
+        res.put("success", true);
+        res.put("text", text);
+        return res;
+    }
 }

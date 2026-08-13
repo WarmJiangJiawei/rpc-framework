@@ -69,7 +69,13 @@ public class ImGatewayServer {
 
     private void registerToNacos(int port) {
         try {
-            String nacosServerAddr = System.getProperty("nacos.server-addr", "127.0.0.1:8848");
+            String nacosServerAddr = System.getProperty("nacos.server-addr", System.getenv("NACOS_SERVER_ADDR"));
+            if (nacosServerAddr == null || nacosServerAddr.trim().isEmpty()) {
+                nacosServerAddr = readNacosServerAddrFromYml();
+            }
+            if (nacosServerAddr == null || nacosServerAddr.trim().isEmpty()) {
+                nacosServerAddr = "127.0.0.1:8848";
+            }
             log.info("[NacosRegistry] Registering Netty Gateway node (port {}) to Nacos at {} ...", port, nacosServerAddr);
             namingService = com.alibaba.nacos.api.naming.NamingFactory.createNamingService(nacosServerAddr);
             namingService.registerInstance("im-gateway", "127.0.0.1", port);
@@ -77,6 +83,29 @@ public class ImGatewayServer {
         } catch (Exception e) {
             log.warn("[NacosRegistry] Failed to register to Nacos (Nacos Server offline): {}. Running standalone.", e.getMessage());
         }
+    }
+
+    private String readNacosServerAddrFromYml() {
+        try (java.io.InputStream in = ImGatewayServer.class.getResourceAsStream("/application.yml")) {
+            if (in != null) {
+                java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    line = line.trim();
+                    if (line.startsWith("server-addr:")) {
+                        String raw = line.substring("server-addr:".length()).trim();
+                        if (raw.startsWith("${") && raw.endsWith("}")) {
+                            String inner = raw.substring(2, raw.length() - 1);
+                            if (inner.contains(":")) {
+                                return inner.split(":", 2)[1].trim();
+                            }
+                        }
+                        return raw;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     private void unregisterFromNacos(int port) {

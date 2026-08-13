@@ -68,7 +68,10 @@ class MessageAdapter(
         }
 
         fun showActionMenu(context: android.content.Context, item: ChatItem, onItemLongClick: ((ChatItem, String) -> Unit)?) {
-            val options = mutableListOf("📋 复制文本", "💬 引用回复")
+            val options = mutableListOf("📋 复制文本", "💬 引用回复", "↪️ 转发消息")
+            if (item.content.contains("[语音消息") || item.content.contains(".m4a") || item.content.contains("audio")) {
+                options.add("📝 语音转文字")
+            }
             if (item.isSentByMe && item.status != 3) {
                 options.add("↩️ 撤回消息")
             }
@@ -77,6 +80,8 @@ class MessageAdapter(
                     when (options[which]) {
                         "📋 复制文本" -> onItemLongClick?.invoke(item, "COPY")
                         "💬 引用回复" -> onItemLongClick?.invoke(item, "QUOTE")
+                        "↪️ 转发消息" -> onItemLongClick?.invoke(item, "FORWARD")
+                        "📝 语音转文字" -> onItemLongClick?.invoke(item, "VOICE_TO_TEXT")
                         "↩️ 撤回消息" -> onItemLongClick?.invoke(item, "RECALL")
                     }
                 }

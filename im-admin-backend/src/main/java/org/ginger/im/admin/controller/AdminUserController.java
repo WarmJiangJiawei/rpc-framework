@@ -11,6 +11,7 @@ import org.ginger.im.storage.repository.FriendRepository;
 import org.ginger.im.storage.repository.GroupMemberRepository;
 import org.ginger.im.storage.repository.GroupRepository;
 import org.ginger.im.storage.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -25,6 +26,9 @@ import java.util.*;
 @RequestMapping("/api/admin/im/user")
 @CrossOrigin(origins = "*")
 public class AdminUserController {
+
+    @Value("${im.gateway.kick-url:http://localhost:52026/kick}")
+    private String gatewayKickUrl;
 
     @Autowired
     private UserRepository userRepository;
@@ -173,12 +177,12 @@ public class AdminUserController {
                 }
             }
 
-            // 4. 发起 HTTP 关断网关节点本地 Socket 信道 (端口 52026)
+            // 4. 发起 HTTP 关断网关节点本地 Socket 信道
             try {
                 java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-                String kickUrl = "http://localhost:52026/kick?userId=" + java.net.URLEncoder.encode(uId, StandardCharsets.UTF_8)
+                String targetUrl = gatewayKickUrl + (gatewayKickUrl.contains("?") ? "&" : "?") + "userId=" + java.net.URLEncoder.encode(uId, StandardCharsets.UTF_8)
                         + "&reason=" + java.net.URLEncoder.encode(cleanReason, StandardCharsets.UTF_8);
-                java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder().uri(java.net.URI.create(kickUrl)).POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build();
+                java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder().uri(java.net.URI.create(targetUrl)).POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build();
                 client.sendAsync(req, java.net.http.HttpResponse.BodyHandlers.ofString());
             } catch (Exception ex) {
                 log.warn("HTTP 网关直接关断请求发起失败: {}", ex.getMessage());

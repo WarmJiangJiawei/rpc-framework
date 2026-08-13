@@ -32,6 +32,9 @@ public class MinioStorageService {
     @Autowired
     private MinioProperties minioProperties;
 
+    @org.springframework.beans.factory.annotation.Value("${im.local-file-base-url:http://localhost:8081/uploads/}")
+    private String localFileBaseUrl;
+
     private MinioClient minioClient;
     private boolean isMinioAvailable = false;
 
@@ -191,7 +194,8 @@ public class MinioStorageService {
             String fileName = UUID.randomUUID().toString() + getFileExtension(file.getOriginalFilename());
             File dest = new File(dir, fileName);
             file.transferTo(dest);
-            return "http://localhost:8081/uploads/" + fileName;
+            String prefix = localFileBaseUrl.endsWith("/") ? localFileBaseUrl : localFileBaseUrl + "/";
+            return prefix + fileName;
         } catch (Exception e) {
             throw new RuntimeException("本地降级落盘失败: " + e.getMessage());
         }
@@ -207,7 +211,8 @@ public class MinioStorageService {
                 fos.write(bytes);
                 fos.flush();
             }
-            return "http://localhost:8081/uploads/" + fileName;
+            String prefix = localFileBaseUrl.endsWith("/") ? localFileBaseUrl : localFileBaseUrl + "/";
+            return prefix + fileName;
         } catch (Exception e) {
             throw new RuntimeException("本地降级落盘失败: " + e.getMessage());
         }

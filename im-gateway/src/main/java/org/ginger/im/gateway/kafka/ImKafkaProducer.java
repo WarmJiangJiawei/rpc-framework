@@ -24,7 +24,8 @@ public class ImKafkaProducer {
     static {
         try {
             Properties props = new Properties();
-            props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, System.getProperty("kafka.servers", "localhost:9092"));
+            String bootstrapServers = System.getProperty("spring.kafka.bootstrap-servers", System.getProperty("kafka.servers", "localhost:9092"));
+            props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
             props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
             props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
             props.put(ProducerConfig.ACKS_CONFIG, "1"); // 大厂吞吐平衡策略
@@ -33,7 +34,7 @@ public class ImKafkaProducer {
 
             producer = new KafkaProducer<>(props);
             isKafkaAvailable = true;
-            log.info("工业级 Kafka 消息总线 Producer 初始化成功 [Target: localhost:9092]");
+            log.info("工业级 Kafka 消息总线 Producer 初始化成功 [Target: {}]", bootstrapServers);
         } catch (Exception e) {
             log.warn("Kafka 消息总线未检测到，将启用内存队列高可用降级: {}", e.getMessage());
             isKafkaAvailable = false;

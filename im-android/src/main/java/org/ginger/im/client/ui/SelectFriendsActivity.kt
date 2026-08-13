@@ -57,12 +57,27 @@ class SelectFriendsActivity : AppCompatActivity() {
         etSearch = findViewById(R.id.et_search_friend)
         rvFriends = findViewById(R.id.rv_friends_selectable)
 
-        tvTitle.text = if (mode == "INVITE_MEMBER") "添加群成员" else "发起群聊"
+        tvTitle.text = when (mode) {
+            "INVITE_MEMBER" -> "添加群成员"
+            "FORWARD" -> "选择转发目标"
+            else -> "发起群聊"
+        }
         btnBack.setOnClickListener { finish() }
 
         rvFriends.layoutManager = LinearLayoutManager(this)
         adapter = SelectFriendsAdapter(filteredFriendsList, selectedUserIds, existingMemberSet) {
-            updateDoneButton()
+            if (mode == "FORWARD") {
+                val selectedId = selectedUserIds.firstOrNull()
+                if (selectedId != null) {
+                    val resIntent = Intent().apply {
+                        putExtra("targetId", selectedId)
+                    }
+                    setResult(RESULT_OK, resIntent)
+                    finish()
+                }
+            } else {
+                updateDoneButton()
+            }
         }
         rvFriends.adapter = adapter
 
@@ -75,6 +90,20 @@ class SelectFriendsActivity : AppCompatActivity() {
         })
 
         btnDone.setOnClickListener {
+            if (mode == "FORWARD") {
+                val selectedId = selectedUserIds.firstOrNull()
+                if (selectedId != null) {
+                    val resIntent = Intent().apply {
+                        putExtra("targetId", selectedId)
+                    }
+                    setResult(RESULT_OK, resIntent)
+                    finish()
+                } else {
+                    Toast.makeText(this, "请选择要转发的联系人", Toast.LENGTH_SHORT).show()
+                }
+                return@setOnClickListener
+            }
+
             val newlySelected = selectedUserIds.filter { !existingMemberSet.contains(it) }
             if (newlySelected.isEmpty()) {
                 Toast.makeText(this, "请选择要添加的成员", Toast.LENGTH_SHORT).show()

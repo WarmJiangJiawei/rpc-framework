@@ -5,20 +5,23 @@ spring:
   application:
     name: im-business
   cloud:
+    compatibility-verifier:
+      enabled: false
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_SERVER_ADDR:103.236.98.220:8848}
         namespace: public
         group: DEFAULT_GROUP
+        register-enabled: ${NACOS_REGISTER_ENABLED:false}
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://103.236.98.220:40332/im?useUNICODE=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: root
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://103.236.98.220:40332/im?useUNICODE=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:root}
 
   jpa:
     hibernate:
-      ddl-auto: none  # 由 JdbcTemplate 与 SQL 文件进行平滑安全建表，避免 MySQL ALTER TABLE 约束报错
+      ddl-auto: none
     show-sql: true
     properties:
       hibernate:
@@ -26,25 +29,32 @@ spring:
 
   data:
     redis:
-      host: 103.236.98.220
-      port: 49996
+      host: ${SPRING_REDIS_HOST:103.236.98.220}
+      port: ${SPRING_REDIS_PORT:49996}
+      password: ${SPRING_REDIS_PASSWORD:}
       timeout: 2000ms
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:103.236.98.220:9092}
+
+  clickhouse:
+    url: ${SPRING_CLICKHOUSE_URL:jdbc:ch://103.236.98.220:8123/default}
 
 # MinIO 工业级对象存储集成配置
 im:
   minio:
-    endpoint: http://localhost:9000
-    access-key: minioadmin
-    secret-key: minioadmin
-    bucket-name: ginger-im
-    public-base-url: http://localhost:9000/ginger-im
+    endpoint: ${IM_MINIO_ENDPOINT:http://103.236.98.220:39362}
+    access-key: ${IM_MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${IM_MINIO_SECRET_KEY:minioadmin}
+    bucket-name: ${IM_MINIO_BUCKET:ginger-im}
+    public-base-url: ${IM_MINIO_PUBLIC_BASE_URL:http://103.236.98.220:39362/ginger-im}
   ai:
     llm:
-      api-url: https://api.deepseek.com/chat/completions # 支持 DeepSeek / Kimi / SiliconFlow / OpenAI API
-      api-key: sk-your-deepseek-key-here # 在此填写您的 API Key
-      model-name: deepseek-chat
+      api-url: ${IM_AI_LLM_API_URL:https://api.deepseek.com/chat/completions}
+      api-key: ${IM_AI_LLM_API_KEY:sk-your-deepseek-key-here}
+      model-name: ${IM_AI_LLM_MODEL_NAME:deepseek-chat}
   risk:
     nlp:
-      api-url: https://api.aliyun.com/nlp/sentiment # 可接入阿里云/腾讯云 NLP 文本风控 API
-      api-key: sk-your-nlp-key-here
-      threshold: 0.85 # 风险置信度门槛，超过 0.85 自动拦截
+      api-url: ${IM_RISK_NLP_API_URL:https://api.aliyun.com/nlp/sentiment}
+      api-key: ${IM_RISK_NLP_API_KEY:sk-your-nlp-key-here}
+      threshold: ${IM_RISK_NLP_THRESHOLD:0.85}

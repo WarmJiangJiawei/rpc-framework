@@ -165,6 +165,71 @@ CREATE TABLE IF NOT EXISTS `im_feed_comment` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='朋友圈评论记录表';
 
 -- =========================================================
+-- 用户偏好与系统设置表 (im_user_settings)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_user_settings` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `user_id` VARCHAR(64) NOT NULL COMMENT '归属用户 ID',
+  `sound_enabled` TINYINT NOT NULL DEFAULT 1 COMMENT '消息声音提醒: 0-关闭, 1-开启',
+  `vibrate_enabled` TINYINT NOT NULL DEFAULT 1 COMMENT '消息震动提醒: 0-关闭, 1-开启',
+  `push_preview` TINYINT NOT NULL DEFAULT 1 COMMENT '显示消息预览: 0-关闭, 1-开启',
+  `theme_mode` TINYINT NOT NULL DEFAULT 0 COMMENT '外观主题模式: 0-跟随系统, 1-浅色, 2-深色',
+  `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_settings` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户偏好与系统设置表';
+
+-- =========================================================
+-- 系统公告与安全风控广播通知表 (im_system_notice)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_system_notice` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `notice_id` VARCHAR(64) NOT NULL COMMENT '通知唯一 ID',
+  `user_id` VARCHAR(64) DEFAULT NULL COMMENT '接收用户 ID (NULL 代表全员广播)',
+  `title` VARCHAR(128) NOT NULL COMMENT '通知标题',
+  `content` TEXT NOT NULL COMMENT '通知正文内容',
+  `notice_type` TINYINT NOT NULL DEFAULT 0 COMMENT '通知类型: 0-安全风控警告, 1-系统维护升级, 2-登录提醒',
+  `is_read` TINYINT NOT NULL DEFAULT 0 COMMENT '是否已读: 0-未读, 1-已读',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '广播发布时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_notice_id` (`notice_id`),
+  KEY `idx_user_read` (`user_id`, `is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统公告与安全风控广播通知表';
+
+-- =========================================================
+-- 聊天文件与媒体索引中心表 (im_file_index)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_file_index` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `file_id` VARCHAR(64) NOT NULL COMMENT '文件唯一 ID',
+  `msg_id` VARCHAR(64) NOT NULL COMMENT '关联聊天消息 ID',
+  `uploader_id` VARCHAR(64) NOT NULL COMMENT '上传者 ID',
+  `peer_id` VARCHAR(64) NOT NULL COMMENT '会话对端 ID / 群聊 ID',
+  `file_name` VARCHAR(255) NOT NULL COMMENT '原始文件名',
+  `file_url` VARCHAR(512) NOT NULL COMMENT '存储资源 URL',
+  `file_size` BIGINT NOT NULL DEFAULT 0 COMMENT '文件字节大小 (Bytes)',
+  `file_type` TINYINT NOT NULL DEFAULT 0 COMMENT '文件分类: 0-图片/视频, 1-文档文件, 2-网页链接',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传与发送时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_file_id` (`file_id`),
+  KEY `idx_uploader_type` (`uploader_id`, `file_type`),
+  KEY `idx_peer_id` (`peer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='聊天文件与媒体索引中心表';
+
+-- =========================================================
+-- 特定用户专属表情包授权关联表 (im_user_sticker_pack)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `im_user_sticker_pack` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '自增主键',
+  `user_id` VARCHAR(64) NOT NULL COMMENT '用户 ID',
+  `pack_id` BIGINT NOT NULL COMMENT '表情包主键 ID',
+  `is_installed` TINYINT NOT NULL DEFAULT 1 COMMENT '添加状态: 1-已添加, 0-已移除',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '授权/下载时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_pack` (`user_id`, `pack_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='特定用户专属表情包授权关联表';
+
+-- =========================================================
 -- ClickHouse 归档表结构 (im_history_log)
 -- =========================================================
 -- CREATE TABLE IF NOT EXISTS default.im_history_log (
@@ -178,4 +243,5 @@ CREATE TABLE IF NOT EXISTS `im_feed_comment` (
 --     created_at DateTime DEFAULT now()
 -- ) ENGINE = MergeTree()
 -- ORDER BY (receiver_id, created_at, seq_id);
+
 

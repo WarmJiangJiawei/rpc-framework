@@ -44,8 +44,8 @@ public class RedisRouteManager {
     public synchronized void init() {
         if (redisClient != null) return;
 
-        String redisHost = System.getProperty("spring.data.redis.host", "103.236.98.220");
-        int redisPort = Integer.parseInt(System.getProperty("spring.data.redis.port", "49996"));
+        String redisHost = System.getProperty("spring.data.redis.host", "localhost");
+        int redisPort = Integer.parseInt(System.getProperty("spring.data.redis.port", "6379"));
         String redisPassword = System.getProperty("spring.data.redis.password", "");
 
         try (java.io.InputStream in = RedisRouteManager.class.getResourceAsStream("/application.yml")) {
@@ -55,17 +55,16 @@ public class RedisRouteManager {
                 while ((line = reader.readLine()) != null) {
                     line = line.trim();
                     if (line.startsWith("host:")) {
-                        redisHost = line.substring("host:".length()).trim();
-                    } else if (line.startsWith("port:") && !line.startsWith("port: 8080") && !line.startsWith("port: 52025")) {
+                        String rawHost = line.substring("host:".length()).trim();
+                        redisHost = resolveValue(rawHost, "localhost");
+                    } else if (line.startsWith("port:") && !line.startsWith("port: 8080") && !line.startsWith("port: 52025") && !line.startsWith("port: 52026")) {
                         try {
-                            int p = Integer.parseInt(line.substring("port:".length()).trim());
-                            if (p != 8080 && p != 52025 && p != 52026) {
-                                redisPort = p;
-                            }
+                            String rawPort = line.substring("port:".length()).trim();
+                            redisPort = Integer.parseInt(resolveValue(rawPort, "6379"));
                         } catch (Exception ignored) {}
                     } else if (line.startsWith("password:")) {
-                        String pwd = line.substring("password:".length()).trim().replace("\"", "").replace("'", "");
-                        if (!pwd.isEmpty()) redisPassword = pwd;
+                        String rawPwd = line.substring("password:".length()).trim();
+                        redisPassword = resolveValue(rawPwd, "");
                     }
                 }
             }
@@ -276,6 +275,23 @@ public class RedisRouteManager {
             redisClient = null;
         }
         log.info("[RouteManager] Redis Route connections shut down.");
+    }
+
+    private static String resolveValue(String val, String fallback) {
+        if (val == null || val.trim().isEmpty()) return fallback;
+        val = val.trim().replace("\"", "").replace("'", "");
+        if (val.startsWith("${") && val.endsWith("}")) {
+            String inner = val.substring(2, val.length() - 1);
+            if (inner.contains(":")) {
+                String[] parts = inner.split(":", 2);
+                String sysProp = System.getProperty(parts[0]);
+                if (sysProp != null && !sysProp.trim().isEmpty()) return sysProp.trim();
+                String envProp = System.getenv(parts[0]);
+                if (envProp != null && !envProp.trim().isEmpty()) return envProp.trim();
+                return parts[1].trim();
+            }
+        }
+        return val;
     }
 
     /**
