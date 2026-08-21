@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/item_sticker_pack_cell"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_card_rounded"
+    android:orientation="horizontal"
+    android:padding="16dp"
+    android:layout_marginBottom="12dp"
+    android:gravity="center_vertical">
+
+    <TextView
+        android:id="@+id/tv_pack_icon"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:gravity="center"
+        android:text="🐶"
+        android:textSize="28sp"
+        android:background="@drawable/bg_wechat_btn" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:layout_marginStart="14dp">
+
+        <TextView
+            android:id="@+id/tv_pack_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="阿柴日常表情包"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_pack_desc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="包含 24 组高精无损阿柴狗头表情"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:layout_marginTop="3dp" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/btn_pack_action"
+        android:layout_width="72dp"
+        android:layout_height="36dp"
+        android:text="添加"
+        android:textColor="@color/brand_green"
+        android:backgroundTint="@color/wechat_btn_bg"
+        android:textSize="13sp"
+        android:padding="0dp" />
+</LinearLayout>
