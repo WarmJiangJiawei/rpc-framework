@@ -18,7 +18,7 @@ import java.util.concurrent.Executors
 
 /**
  * 微信 1:1 商业级实时聊天气泡 RecyclerView 适配器
- * 支持直接渲染全尺寸图片气泡 (`ImageView`)、语音播放、撤回及拒收提醒
+ * 支持长按/点击触发操作菜单（复制、引用、转发、撤回、语音转文字）
  *
  * @author ginger
  */
@@ -28,7 +28,6 @@ class MessageAdapter(
 
     private var items: List<ChatItem> = emptyList()
 
-    // 聊天网络图片 LruCache 内存缓存与线程池
     companion object {
         private const val TYPE_SENT = 1
         private const val TYPE_RECEIVED = 2
@@ -76,6 +75,7 @@ class MessageAdapter(
                 options.add("↩️ 撤回消息")
             }
             AlertDialog.Builder(context)
+                .setTitle("⚙️ 消息操作")
                 .setItems(options.toTypedArray()) { _, which ->
                     when (options[which]) {
                         "📋 复制文本" -> onItemLongClick?.invoke(item, "COPY")
@@ -130,13 +130,18 @@ class MessageAdapter(
         private val tvBlockedTip: TextView = itemView.findViewById(R.id.tv_blocked_tip)
 
         fun bind(item: ChatItem) {
-            if (item.status == 3) { // 3 代表已撤回
+            val triggerMenu = View.OnLongClickListener {
+                showActionMenu(itemView.context, item, onItemLongClick)
+                true
+            }
+
+            if (item.status == 3 || item.content.contains("撤回了")) { // 3 代表已撤回
                 tvContent.visibility = View.GONE
                 ivImage.visibility = View.GONE
                 tvStatus.visibility = View.GONE
                 tvBlockedIc.visibility = View.GONE
                 tvBlockedTip.visibility = View.VISIBLE
-                tvBlockedTip.text = "你撤回了一条消息"
+                tvBlockedTip.text = "你 撤回了一条消息"
             } else if (item.status == 2) { // 2 代表被拒收
                 tvContent.visibility = View.VISIBLE
                 ivImage.visibility = View.GONE
@@ -153,9 +158,8 @@ class MessageAdapter(
                     item.status == 0 -> "发送中..."
                     item.isRead -> "已读"
                     item.status == 1 -> "已送达"
-                    else -> ""
+                    else -> "已送达"
                 }
-
 
                 if (isImageMessage(item.content)) {
                     tvContent.visibility = View.GONE
@@ -167,6 +171,7 @@ class MessageAdapter(
                     ivImage.setOnClickListener {
                         showFullScreenImagePreview(itemView.context, imageUrl)
                     }
+                    ivImage.setOnLongClickListener(triggerMenu)
                 } else {
                     tvContent.visibility = View.VISIBLE
                     ivImage.visibility = View.GONE
@@ -185,13 +190,16 @@ class MessageAdapter(
                     } else {
                         tvContent.setOnClickListener(null)
                     }
+                    tvContent.setOnLongClickListener(triggerMenu)
                 }
             }
 
-            itemView.setOnLongClickListener {
-                MessageAdapter.showActionMenu(itemView.context, item, onItemLongClick)
-                true
+            // 点击或长按状态标记 ("已送达"/"已读") 亦可直接唤起操作菜单，方便鼠标操作
+            tvStatus.setOnClickListener {
+                showActionMenu(itemView.context, item, onItemLongClick)
             }
+            tvStatus.setOnLongClickListener(triggerMenu)
+            itemView.setOnLongClickListener(triggerMenu)
         }
     }
 
@@ -199,18 +207,26 @@ class MessageAdapter(
         itemView: View,
         private val onItemLongClick: ((ChatItem, String) -> Unit)?
     ) : RecyclerView.ViewHolder(itemView) {
+        private val layoutBody: View = itemView.findViewById(R.id.layout_received_body)
         private val tvSender: TextView = itemView.findViewById(R.id.tv_received_sender)
         private val tvContent: TextView = itemView.findViewById(R.id.tv_received_content)
         private val ivImage: ImageView = itemView.findViewById(R.id.iv_received_image)
+        private val tvRecalledTip: TextView = itemView.findViewById(R.id.tv_received_recalled_tip)
 
         fun bind(item: ChatItem) {
+            val triggerMenu = View.OnLongClickListener {
+                showActionMenu(itemView.context, item, onItemLongClick)
+                true
+            }
+
             tvSender.text = item.senderId
-            if (item.status == 3) {
-                tvContent.visibility = View.VISIBLE
-                ivImage.visibility = View.GONE
-                tvContent.text = "对方撤回了一条消息"
-                tvContent.setOnClickListener(null)
+            if (item.status == 3 || item.content.contains("撤回了")) {
+                layoutBody.visibility = View.GONE
+                tvRecalledTip.visibility = View.VISIBLE
+                tvRecalledTip.text = "${item.senderId} 撤回了一条消息"
             } else {
+                layoutBody.visibility = View.VISIBLE
+                tvRecalledTip.visibility = View.GONE
                 if (isImageMessage(item.content)) {
                     tvContent.visibility = View.GONE
                     ivImage.visibility = View.VISIBLE
@@ -221,6 +237,7 @@ class MessageAdapter(
                     ivImage.setOnClickListener {
                         showFullScreenImagePreview(itemView.context, imageUrl)
                     }
+                    ivImage.setOnLongClickListener(triggerMenu)
                 } else {
                     tvContent.visibility = View.VISIBLE
                     ivImage.visibility = View.GONE
@@ -239,13 +256,11 @@ class MessageAdapter(
                     } else {
                         tvContent.setOnClickListener(null)
                     }
+                    tvContent.setOnLongClickListener(triggerMenu)
                 }
             }
 
-            itemView.setOnLongClickListener {
-                MessageAdapter.showActionMenu(itemView.context, item, onItemLongClick)
-                true
-            }
+            itemView.setOnLongClickListener(triggerMenu)
         }
     }
 }
@@ -262,7 +277,6 @@ private fun loadImageToView(imageUrl: String, imageView: ImageView) {
         return
     }
 
-    // 设置默认占位
     imageView.setImageResource(android.R.drawable.ic_menu_gallery)
 
     MessageAdapter.imageExecutor.submit {

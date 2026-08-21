@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var viewChats: View
     private lateinit var viewContacts: View
+    private lateinit var viewDiscover: View
     private lateinit var viewMe: View
 
     // 内存维护会话与好友列表
@@ -146,10 +147,7 @@ class MainActivity : AppCompatActivity() {
                         true
                     }
                     2 -> {
-                        val intent = Intent(this, NewFriendsActivity::class.java).apply {
-                            putExtra("userId", currentUserId)
-                        }
-                        startActivity(intent)
+                        showAddFriendDialog()
                         true
                     }
                     3 -> {
@@ -175,8 +173,12 @@ class MainActivity : AppCompatActivity() {
                     showTab(1)
                     true
                 }
-                R.id.nav_me -> {
+                R.id.nav_discover -> {
                     showTab(2)
+                    true
+                }
+                R.id.nav_me -> {
+                    showTab(3)
                     true
                 }
                 else -> false
@@ -251,11 +253,18 @@ class MainActivity : AppCompatActivity() {
 
         // ------------------ Tab 2: 通讯录与好友 ------------------
         viewContacts = inflater.inflate(R.layout.fragment_contacts, flContainer, false)
+        val btnMomentsBar = viewContacts.findViewById<LinearLayout>(R.id.btn_moments_bar)
         val btnAddFriendBar = viewContacts.findViewById<LinearLayout>(R.id.btn_add_friend_bar)
         val btnGroupChatsBar = viewContacts.findViewById<LinearLayout>(R.id.btn_group_chats_bar)
         val rvFriendsList = viewContacts.findViewById<RecyclerView>(R.id.rv_friends_list)
         rvFriendsList.layoutManager = LinearLayoutManager(this)
 
+        btnMomentsBar?.setOnClickListener {
+            val intent = Intent(this, MomentsActivity::class.java).apply {
+                putExtra("userId", currentUserId)
+            }
+            startActivity(intent)
+        }
         btnAddFriendBar.setOnClickListener {
             val intent = Intent(this, NewFriendsActivity::class.java).apply {
                 putExtra("userId", currentUserId)
@@ -269,7 +278,20 @@ class MainActivity : AppCompatActivity() {
             startActivity(intent)
         }
 
-        // ------------------ Tab 3: 个人中心 ------------------
+        // ------------------ Tab 3: 发现 (朋友圈与扫一扫) ------------------
+        viewDiscover = inflater.inflate(R.layout.fragment_discover, flContainer, false)
+        try {
+            val btnDiscoverMoments = viewDiscover.findViewById<View>(R.id.btn_discover_moments)
+            btnDiscoverMoments?.setOnClickListener {
+                startActivity(Intent(this, MomentsActivity::class.java).apply { putExtra("userId", currentUserId) })
+            }
+            val btnDiscoverScan = viewDiscover.findViewById<View>(R.id.btn_discover_scan)
+            btnDiscoverScan?.setOnClickListener {
+                startActivity(Intent(this, ScanQrCodeActivity::class.java).apply { putExtra("userId", currentUserId) })
+            }
+        } catch (e: Exception) {}
+
+        // ------------------ Tab 4: 个人中心 ------------------
         viewMe = inflater.inflate(R.layout.fragment_me, flContainer, false)
         val cardMeProfile = viewMe.findViewById<View>(R.id.card_me_profile)
         val tvMeNickname = viewMe.findViewById<TextView>(R.id.tv_me_nickname)
@@ -357,6 +379,11 @@ class MainActivity : AppCompatActivity() {
                 fetchFriendList()
             }
             2 -> {
+                tvMainTitle.text = "发现"
+                btnQuickAdd.visibility = View.GONE
+                flContainer.addView(viewDiscover)
+            }
+            3 -> {
                 tvMainTitle.text = "我"
                 btnQuickAdd.visibility = View.GONE
                 flContainer.addView(viewMe)

@@ -18,6 +18,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.ginger.im.client.R
 import org.ginger.im.client.config.AppConfig
 import org.ginger.im.client.network.ApiClient
@@ -150,6 +152,21 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var tvQuotePreviewText: TextView
     private lateinit var btnCancelQuote: TextView
 
+    private var forwardingItem: ChatViewModel.ChatItem? = null
+    private val forwardLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val forwardTargetId = result.data?.getStringExtra("targetId")
+            val itemToForward = forwardingItem
+            if (forwardTargetId != null && itemToForward != null) {
+                val isGroupTarget = forwardTargetId.startsWith("group_") || forwardTargetId.startsWith("GROUP_")
+                val fType = if (isGroupTarget) 1 else 0
+                val forwardContent = "↪️ [转发]: ${itemToForward.content}"
+                viewModel.sendChatMessage(fType, forwardTargetId, forwardContent, currentUserId)
+                Toast.makeText(this, "消息已转发成功！", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         org.ginger.im.client.util.ThemeManager.initTheme(this)
         super.onCreate(savedInstanceState)
@@ -270,44 +287,6 @@ class ChatActivity : AppCompatActivity() {
         fetchBackendStickers() // 发起 HTTP GET 请求，动态加载后端 API 的贴纸
 
         tvChatTitle.text = title
-
-    private var forwardingItem: ChatViewModel.ChatItem? = null
-    private val forwardLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val forwardTargetId = result.data?.getStringExtra("targetId")
-            val itemToForward = forwardingItem
-            if (forwardTargetId != null && itemToForward != null) {
-                val isGroupTarget = forwardTargetId.startsWith("group_") || forwardTargetId.startsWith("GROUP_")
-                val fType = if (isGroupTarget) 1 else 0
-                val forwardContent = "↪️ [转发]: ${itemToForward.content}"
-                viewModel.sendChatMessage(fType, forwardTargetId, forwardContent, currentUserId)
-                Toast.makeText(this, "消息已转发成功！", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        org.ginger.im.client.util.ThemeManager.initTheme(this)
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_chat)
-
-        audioRecordManager = AudioRecordManager(this)
-
-        layoutQuotePreview = findViewById(R.id.layout_quote_preview)
-        tvQuotePreviewText = findViewById(R.id.tv_quote_preview_text)
-        btnCancelQuote = findViewById(R.id.btn_cancel_quote)
-        btnCancelQuote.setOnClickListener { cancelQuote() }
-
-        currentUserId = intent.getStringExtra("userId") ?: ImTcpClient.userId
-        chatType = intent.getIntExtra("chatType", 0)
-        targetId = intent.getStringExtra("targetId") ?: "user_02"
-        val title = intent.getStringExtra("title") ?: if (chatType == 1) "群聊 ($targetId)" else targetId
-
-        tvChatTitle = findViewById(R.id.tv_chat_title)
-        tvChatStatus = findViewById(R.id.tv_chat_status)
-        rvMessages = findViewById(R.id.rv_messages)
-        etInput = findViewById(R.id.et_input)
-        btnSendMsg = findViewById(R.id.btn_send_msg)
 
         adapter = MessageAdapter(onItemLongClick = { item, action ->
             when (action) {
@@ -921,16 +900,13 @@ class ChatActivity : AppCompatActivity() {
             .setTitle("↩️ 撤回消息")
             .setMessage("确定要撤回该条消息吗？")
             .setPositiveButton("撤回") { _, _ ->
+                viewModel.recallMessage(item.msgId)
+                viewModel.updateMessageStatus(item.msgId, 3)
+                Toast.makeText(this@ChatActivity, "已撤回消息", Toast.LENGTH_SHORT).show()
+
                 ApiClient.recallMessage(AppConfig.baseUrl, item.msgId, currentUserId, object : ApiClient.ApiCallback<Map<String, Any>> {
-                    override fun onSuccess(result: Map<String, Any>) {
-                        runOnUiThread {
-                            viewModel.updateMessageStatus(item.msgId, 3)
-                            Toast.makeText(this@ChatActivity, "已撤回消息", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    override fun onError(errorMsg: String) {
-                        runOnUiThread { Toast.makeText(this@ChatActivity, "撤回失败: $errorMsg", Toast.LENGTH_SHORT).show() }
-                    }
+                    override fun onSuccess(result: Map<String, Any>) {}
+                    override fun onError(errorMsg: String) {}
                 })
             }
             .setNegativeButton("取消", null)

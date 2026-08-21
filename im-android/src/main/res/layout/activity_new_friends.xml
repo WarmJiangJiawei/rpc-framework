@@ -32,6 +32,18 @@
             android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_add_friend_top"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:text="➕ 添加朋友"
+            android:textColor="@color/primary_blue"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:padding="6dp" />
     </RelativeLayout>
 
     <LinearLayout

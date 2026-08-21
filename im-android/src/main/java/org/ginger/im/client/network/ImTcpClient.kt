@@ -239,7 +239,7 @@ object ImTcpClient {
     }
 
     @Synchronized
-    private fun sendFrame(frame: ImProtocolFrame) {
+    fun sendFrame(frame: ImProtocolFrame) {
         output?.let {
             frame.writeToStream(it)
             it.flush()

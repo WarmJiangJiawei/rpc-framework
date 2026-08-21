@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 class NewFriendsActivity : AppCompatActivity() {
 
     private lateinit var btnBack: TextView
+    private lateinit var btnAddFriendTop: TextView
     private lateinit var rvApplyList: RecyclerView
     private var currentUserId: String = ""
 
@@ -36,12 +37,71 @@ class NewFriendsActivity : AppCompatActivity() {
         currentUserId = intent.getStringExtra("userId") ?: ""
 
         btnBack = findViewById(R.id.btn_back_friends)
+        btnAddFriendTop = findViewById(R.id.btn_add_friend_top)
         rvApplyList = findViewById(R.id.rv_apply_list)
         rvApplyList.layoutManager = LinearLayoutManager(this)
 
         btnBack.setOnClickListener { finish() }
+        btnAddFriendTop.setOnClickListener { showAddFriendDialog() }
 
         loadApplyList()
+    }
+
+    private fun showAddFriendDialog() {
+        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_friend, null)
+        val dialog = AlertDialog.Builder(this)
+            .setView(dialogView)
+            .create()
+
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val btnClose = dialogView.findViewById<TextView>(R.id.btn_close_dialog)
+        val etFriendId = dialogView.findViewById<EditText>(R.id.et_dialog_friend_id)
+        val etGreeting = dialogView.findViewById<EditText>(R.id.et_dialog_greeting)
+        val btnCancel = dialogView.findViewById<Button>(R.id.btn_dialog_cancel)
+        val btnConfirm = dialogView.findViewById<Button>(R.id.btn_dialog_confirm)
+
+        btnClose.setOnClickListener { dialog.dismiss() }
+        btnCancel.setOnClickListener { dialog.dismiss() }
+
+        btnConfirm.setOnClickListener {
+            val friendId = etFriendId.text.toString().trim()
+            val greeting = etGreeting.text.toString().trim()
+            if (friendId.isNotEmpty()) {
+                ApiClient.applyFriend(AppConfig.baseUrl, currentUserId, friendId, greeting, object : ApiClient.ApiCallback<Map<String, Any>> {
+                    override fun onSuccess(result: Map<String, Any>) {
+                        val applyMsg = greeting.ifEmpty { "你好，我是 $currentUserId，请求添加好友" }
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            try {
+                                val db = org.ginger.im.client.db.AppLocalDatabase.getInstance(this@NewFriendsActivity)
+                                db.messageDao().insertMessage(
+                                    org.ginger.im.client.db.LocalMessageEntity(
+                                        msgId = java.util.UUID.randomUUID().toString(),
+                                        senderId = currentUserId,
+                                        receiverId = friendId,
+                                        content = applyMsg,
+                                        isSentByMe = true,
+                                        status = 1
+                                    )
+                                )
+                            } catch (e: Exception) {}
+                        }
+                        runOnUiThread {
+                            Toast.makeText(this@NewFriendsActivity, "好友申请已发送，等待对方验证", Toast.LENGTH_LONG).show()
+                            dialog.dismiss()
+                            loadApplyList()
+                        }
+                    }
+                    override fun onError(errorMsg: String) {
+                        runOnUiThread { Toast.makeText(this@NewFriendsActivity, "发送申请失败: $errorMsg", Toast.LENGTH_LONG).show() }
+                    }
+                })
+            } else {
+                Toast.makeText(this, "请输入对方的账号 ID", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        dialog.show()
     }
 
     private fun loadApplyList() {

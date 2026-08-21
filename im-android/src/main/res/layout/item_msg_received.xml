@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
     android:paddingVertical="6dp">
 
     <LinearLayout
+        android:id="@+id/layout_received_body"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentStart="true"
+        android:layout_gravity="start"
         android:orientation="vertical"
         android:gravity="start">
 
@@ -43,4 +46,15 @@
 
     </LinearLayout>
 
-</RelativeLayout>
+    <!-- 对方撤回消息居中提示小字 -->
+    <TextView
+        android:id="@+id/tv_received_recalled_tip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="对方撤回了一条消息"
+        android:textColor="@color/text_muted"
+        android:textSize="12sp"
+        android:visibility="gone"
+        android:layout_marginVertical="4dp" />
+
+</LinearLayout>

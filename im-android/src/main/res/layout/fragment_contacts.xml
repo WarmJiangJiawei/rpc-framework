@@ -6,6 +6,45 @@
     android:background="@color/bg_main"
     android:padding="16dp">
 
+    <!-- 0. 朋友圈入口 (Moments Bar) -->
+    <LinearLayout
+        android:id="@+id/btn_moments_bar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_card_rounded"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:layout_marginBottom="10dp"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_wechat_btn"
+            android:gravity="center"
+            android:text="🌸"
+            android:textSize="18sp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="朋友圈"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:layout_marginStart="14dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="＞"
+            android:textColor="@color/text_muted"
+            android:textSize="14sp" />
+    </LinearLayout>
+
     <!-- 1. 微信 1:1 风格 "新的朋友" (带未读申请红点 Badge) -->
     <LinearLayout
         android:id="@+id/btn_add_friend_bar"

@@ -178,7 +178,7 @@ public class ImGatewayServer {
     }
 
     public static void main(String[] args) throws Exception {
-        int port = 8080;
+        int port = Integer.parseInt(System.getProperty("im.gateway.port", "52025"));
         new ImGatewayServer(port).start();
     }
 }

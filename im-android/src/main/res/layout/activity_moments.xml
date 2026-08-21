@@ -3,28 +3,61 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:background="@color/bg_main">
 
-    <EditText
-        android:id="@+id/et_feed_content"
+    <!-- 1. 微信 1:1 风格顶部 Action Bar (带左返回 + 中标题 + 右上角 ➕ 发布按钮) -->
+    <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="100dp"
-        android:hint="这一刻的想法..."
-        android:gravity="top|start"
-        android:background="@android:drawable/editbox_background"
-        android:padding="8dp"/>
+        android:layout_height="56dp"
+        android:background="@color/card_bg"
+        android:paddingHorizontal="16dp"
+        android:elevation="4dp">
 
-    <Button
-        android:id="@+id/btn_publish_feed"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="发布到朋友圈"
-        android:layout_marginTop="8dp"/>
+        <TextView
+            android:id="@+id/btn_moments_back"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:text="＜ 返回"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            android:padding="6dp"
+            android:clickable="true"
+            android:focusable="true" />
 
+        <TextView
+            android:id="@+id/tv_moments_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerInParent="true"
+            android:text="朋友圈"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <!-- 右上角 ➕ / 📷 快捷发布朋友圈按钮 -->
+        <TextView
+            android:id="@+id/btn_publish_dialog"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:text="📷 ➕"
+            android:textColor="@color/online_green"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:padding="8dp"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true" />
+    </RelativeLayout>
+
+    <!-- 2. 朋友圈时间线 RecyclerView -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_moments"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="16dp"/>
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:padding="12dp" />
+
 </LinearLayout>

@@ -24,6 +24,8 @@
     <color name="online_green">#07C160</color>
     <color name="offline_red">#FA5151</color>
 
+    <color name="brand_green">#07C160</color>
+    <color name="wechat_btn_bg">#F2F2F2</color>
     <color name="primary_dark">#EDEDED</color>
     <color name="accent_blue">#07C160</color>
     <color name="sent_bubble">#95EC69</color>
