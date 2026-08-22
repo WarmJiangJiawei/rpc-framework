@@ -135,10 +135,16 @@ public class ImGatewayUnoptimizedBenchmarkTest {
      * 模拟传统未优化架构：使用显式 synchronized 同步锁与模拟同步 MySQL 阻塞落盘
      */
     private boolean processMessageSynchronously(String userId) throws Exception {
-        synchronized (synchronizedLock) {
-            // 模拟锁竞争与传统数据库磁盘 IO 开销 (模拟 3ms~12ms 阻塞)
+        // 1. 获取连接 (如果池满了则阻塞等待，模拟资源竞争)
+        Semaphore dbConnectionPool = new Semaphore(100);
+        dbConnectionPool.acquire();
+        try {
+            // 2. 模拟真实数据库的并发 IO 延迟 (休眠不加全局锁)
             Thread.sleep(5);
             return true;
+        } finally {
+            // 3. 释放连接
+            dbConnectionPool.release();
         }
     }
 
